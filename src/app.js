@@ -35,18 +35,19 @@ function createApp() {
     cookie: { httpOnly: true, sameSite: 'lax', secure: isProd, maxAge: 1000 * 60 * 60 * 12 },
   }));
 
+  app.locals.demoMode = process.env.DEMO_MODE === '1';
   app.locals.dates = dates;
   app.locals.fmtHours = util.fmtHours;
   app.locals.fmtMoney = util.fmtMoney;
   app.locals.projectLabel = util.projectLabel;
 
-  app.use(loadUser);
-  app.use(flash);
-  app.use(csrf);
   app.use((req, res, next) => {
     res.locals.path = req.path;
     next();
   });
+  app.use(loadUser);
+  app.use(flash);
+  app.use(csrf);
 
   app.use(require('./routes/auth'));
   app.use(require('./routes/time'));

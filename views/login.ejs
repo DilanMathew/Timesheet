@@ -1,5 +1,20 @@
 <%- include('partials/header') %>
-<section class="auth card">
+<% if (demoAccounts.length) { %>
+<section class="auth card demo">
+  <h1>Try the demo</h1>
+  <p class="muted">Sample company and data. Pick a role to look around, no password needed.</p>
+  <div class="demo-roles">
+  <% demoAccounts.forEach(function (a) { %>
+    <form method="post" action="/demo-login">
+      <%- include('partials/csrf') %>
+      <input type="hidden" name="email" value="<%= a.email %>">
+      <button><strong><%= a.label %></strong> <span><%= a.who %>: <%= a.does %></span></button>
+    </form>
+  <% }) %>
+  </div>
+</section>
+<% } %>
+<section class="auth card<%= demoAccounts.length ? ' after-demo' : '' %>">
   <h1>Sign in</h1>
   <% if (error) { %><div class="flash error" role="alert"><%= error %></div><% } %>
   <form method="post" action="/login" class="stack">

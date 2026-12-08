@@ -2,10 +2,12 @@
 // a fictional company, clients, projects, staff, six weeks of hours in every
 // approval state, and two proformas.
 //
-//   DEMO_PASSWORD=... DATABASE_URL=... npm run seed:demo
+//   DATABASE_URL=... npm run seed:demo        (set DEMO_PASSWORD to sign in with a password)
 //
-// Or set SEED_DEMO=1 (plus DEMO_PASSWORD) on the server to seed on start.
+// Or set DEMO_MODE=1 on the server: it seeds on start and adds one-click
+// "Explore as …" buttons to the sign-in page, with no passwords needed.
 // Does nothing if the database already has clients, so it never mixes with real data.
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { query, transaction } = require('./db');
 const dates = require('./dates');
@@ -49,7 +51,8 @@ function rand() {
 const pick = (a) => a[Math.floor(rand() * a.length)];
 
 async function seedDemo({ password, log = console.log } = {}) {
-  if (!password || password.length < 8) throw new Error('Set DEMO_PASSWORD (8+ characters) for the demo accounts.');
+  // Without a password, demo accounts get a random one nobody knows (demo mode signs in without it).
+  if (!password) password = crypto.randomBytes(24).toString('hex');
   const { rows: [{ n }] } = await query('SELECT count(*)::int AS n FROM clients');
   if (n > 0) {
     log('Demo seed skipped: the database already has clients.');
@@ -177,7 +180,26 @@ async function seedDemo({ password, log = console.log } = {}) {
   return true;
 }
 
-module.exports = { seedDemo };
+// Demo accounts shown on the sign-in page in demo mode.
+const DEMO_ACCOUNTS = [
+  { email: 'admin@example.com', label: 'Admin', who: 'Alex', does: 'billing, proformas, reports, people & projects' },
+  { email: 'maya@example.com', label: 'Manager', who: 'Maya', does: 'approve or send back her team’s weeks' },
+  { email: 'sam@example.com', label: 'Employee', who: 'Sam', does: 'log hours by day or week and submit' },
+  { email: 'tom@example.com', label: 'Employee', who: 'Tom', does: 'a week sent back for changes' },
+];
+
+// Makes sure the demo admin exists and that demo accounts cannot be signed into with a password.
+async function prepareDemoAccess() {
+  const unusable = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10);
+  await query(
+    `INSERT INTO users (name, email, password_hash, role) VALUES ('Alex Admin', 'admin@example.com', $1, 'admin')
+     ON CONFLICT (email) DO NOTHING`, [unusable],
+  );
+  const emails = ['admin@example.com', ...PEOPLE.map((p) => p.email)];
+  await query('UPDATE users SET password_hash = $1 WHERE email = ANY($2)', [unusable, emails]);
+}
+
+module.exports = { seedDemo, prepareDemoAccess, DEMO_ACCOUNTS };
 
 if (require.main === module) {
   const { migrate, pool } = require('./db');

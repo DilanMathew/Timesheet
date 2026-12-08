@@ -27,6 +27,7 @@
   </div>
 </header>
 <% } %>
+<% if (demoMode) { %><div class="demobar">Demo mode: sample data only. Don’t enter real information.<% if (user) { %> <form method="post" action="/logout" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link">Switch role</button></form><% } %></div><% } %>
 <main class="<%= typeof wide !== 'undefined' && wide ? 'wide' : '' %>">
 <% flash.forEach(function (f) { %>
   <div class="flash <%= f.type %>" role="<%= f.type === 'error' ? 'alert' : 'status' %>"><%= f.msg %></div>

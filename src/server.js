@@ -5,8 +5,10 @@ const port = Number(process.env.PORT || 3000);
 
 async function start() {
   await migrate();
-  if (process.env.SEED_DEMO === '1') {
-    await require('./seed-demo').seedDemo({ password: process.env.DEMO_PASSWORD });
+  if (process.env.DEMO_MODE === '1') {
+    const demo = require('./seed-demo');
+    await demo.seedDemo();
+    await demo.prepareDemoAccess();
   }
   createApp().listen(port, () => console.log(`Timesheet listening on port ${port}`));
 }

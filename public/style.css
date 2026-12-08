@@ -202,3 +202,14 @@ tr.editing td { background: #fbfaf7; }
 }
 .grid th, .grid td { vertical-align: middle; }
 .grid tfoot .daytotal { text-align: center; padding-right: .35rem; }
+
+/* Demo mode */
+.demobar { background: #fdf4de; border-bottom: 1px solid #f0dfb0; color: #6b4a00; text-align: center; padding: .45rem 1rem; font-size: .88rem; }
+.demobar .link { color: #6b4a00; text-decoration: underline; font-weight: 600; margin-left: .4rem; }
+.auth.demo { margin-bottom: 1rem; }
+.auth.after-demo { margin-top: 0; }
+.demo-roles { display: flex; flex-direction: column; gap: .5rem; }
+.demo-roles button { width: 100%; justify-content: flex-start; text-align: left; flex-wrap: wrap; gap: .1rem .5rem; padding: .7rem .9rem; font-weight: 400; white-space: normal; }
+.demo-roles button strong { color: var(--accent); min-width: 5.5rem; }
+.demo-roles button span { color: var(--muted); font-size: .88rem; }
+.demo-roles button:hover { border-color: var(--accent); background: var(--accent-soft); }

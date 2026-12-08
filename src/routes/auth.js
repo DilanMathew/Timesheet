@@ -3,8 +3,15 @@ const bcrypt = require('bcryptjs');
 const { query } = require('../db');
 const { requireLogin } = require('../middleware');
 const { str } = require('../util');
+const { DEMO_ACCOUNTS } = require('../seed-demo');
+
+const demoMode = () => process.env.DEMO_MODE === '1';
 
 const router = express.Router();
+router.use((req, res, next) => {
+  res.locals.demoAccounts = demoMode() ? DEMO_ACCOUNTS : [];
+  next();
+});
 
 // Simple in-memory login throttle: 10 failures per IP+email per 15 minutes.
 const failures = new Map();
@@ -44,6 +51,16 @@ router.get('/login', async (req, res) => {
   if (req.user) return res.redirect('/');
   if ((await userCount()) === 0) return res.redirect('/setup');
   res.render('login', { title: 'Sign in', email: '', next: safeNext(req.query.next), error: null });
+});
+
+// Demo mode only: sign in as one of the sample accounts with one click.
+router.post('/demo-login', async (req, res) => {
+  const account = demoMode() && DEMO_ACCOUNTS.find((a) => a.email === req.body.email);
+  if (!account) return res.redirect('/login');
+  const { rows } = await query('SELECT id FROM users WHERE email = $1 AND active', [account.email]);
+  if (!rows[0]) return res.redirect('/login');
+  await logIn(req, rows[0].id);
+  res.redirect(account.label === 'Admin' ? '/billing' : account.label === 'Manager' ? '/approvals' : '/week');
 });
 
 router.post('/login', async (req, res) => {
