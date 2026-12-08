@@ -1,0 +1,22 @@
+<%- include('partials/header') %>
+<%- include('partials/adminnav') %>
+<section class="narrow">
+<h1>Edit project</h1>
+<% errors.forEach(function (e) { %><div class="flash error"><%= e %></div><% }) %>
+<form method="post" action="/admin/projects/<%= p.id %>" class="card stack">
+  <%- include('partials/csrf') %>
+  <label>Name <input name="name" value="<%= p.name %>" required></label>
+  <div class="row2">
+    <label>Code <input name="code" value="<%= p.code || '' %>"></label>
+    <label>Hourly rate <input name="hourly_rate" value="<%= p.hourly_rate === null || Number.isNaN(p.hourly_rate) ? '' : p.hourly_rate %>" inputmode="decimal"></label>
+  </div>
+  <label>Client
+    <select name="client_id"><option value="">Internal (no client)</option><% clients.forEach(function (c) { %><option value="<%= c.id %>" <%= p.client_id === c.id ? 'selected' : '' %>><%= c.name %></option><% }) %></select>
+  </label>
+  <label class="check"><input type="checkbox" name="billable" <%= p.billable ? 'checked' : '' %>> Billable to the client</label>
+  <label class="check"><input type="checkbox" name="active" <%= p.active ? 'checked' : '' %>> Active (people can log time to it)</label>
+  <p class="muted small">Changing the rate affects new proformas only.</p>
+  <button class="primary">Save</button>
+</form>
+</section>
+<%- include('partials/footer') %>

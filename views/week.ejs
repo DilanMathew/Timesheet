@@ -1,0 +1,102 @@
+<%- include('partials/header', { wide: true }) %>
+<div class="pagehead">
+  <div class="pager">
+    <a class="btn icon" href="/week?date=<%= dates.addDays(ws, -7) %>" aria-label="Previous week">‹</a>
+    <h1><%= dates.formatRange(days[0], days[6]) %></h1>
+    <a class="btn icon" href="/week?date=<%= dates.addDays(ws, 7) %>" aria-label="Next week">›</a>
+  </div>
+  <div class="tools">
+    <%- include('partials/status', { status: sheet.status }) %>
+    <form method="get" action="/week" class="inline"><input type="date" name="date" value="<%= ws %>" data-autosubmit aria-label="Go to week"></form>
+    <a class="btn" href="/week">This week</a>
+  </div>
+</div>
+
+<% if (sheet.status === 'rejected' && sheet.review_note) { %>
+  <div class="flash error"><strong>Sent back for changes:</strong> <%= sheet.review_note %></div>
+<% } else if (sheet.status === 'approved') { %>
+  <div class="flash success">Approved<% if (sheet.reviewed_at) { %> on <%= dates.formatLong(sheet.reviewed_at.toISOString().slice(0, 10)) %><% } %>.<% if (sheet.review_note) { %> Note: <%= sheet.review_note %><% } %></div>
+<% } else if (sheet.status === 'submitted') { %>
+  <div class="flash info">Submitted and waiting for approval. Hours are locked.</div>
+<% } %>
+
+<form method="post" action="/week" id="weekform">
+  <%- include('partials/csrf') %>
+  <input type="hidden" name="week" value="<%= ws %>">
+  <div class="card flush scroll">
+  <table class="grid">
+    <thead>
+      <tr>
+        <th class="proj">Project</th>
+        <% days.forEach(function (d) { %>
+          <th class="<%= d === today ? 'today' : '' %>"><a href="/day?date=<%= d %>"><%= dates.format(d, { weekday: 'short' }) %><br><small><%= dates.format(d, { day: 'numeric', month: 'short' }) %></small></a></th>
+        <% }) %>
+        <th class="num">Total</th>
+      </tr>
+    </thead>
+    <tbody>
+    <% if (!projects.length) { %>
+      <tr><td colspan="9" class="empty">No hours this week. Add a project row below<% if (!locked) { %>, or <a href="/week?date=<%= ws %>&copy=1">copy last week's projects</a><% } %>.</td></tr>
+    <% } %>
+    <% projects.forEach(function (p) { const row = cells[p.id] || {}; %>
+      <tr>
+        <td class="proj"><%= projectLabel(p) %><% if (!p.active) { %> <span class="muted small">(inactive)</span><% } %></td>
+        <% days.forEach(function (d) { const c = row[d]; %>
+          <td class="<%= d === today ? 'today' : '' %>">
+            <input name="h[p<%= p.id %>][<%= d %>]" value="<%= c ? fmtHours(c.hours) : '' %>" inputmode="decimal"
+              aria-label="<%= p.name %>, <%= dates.format(d) %>" <%= locked ? 'disabled' : '' %> data-day="<%= d %>"
+              <% if (c && c.notes) { %>title="<%= c.notes %>" class="has-notes"<% } %>>
+          </td>
+        <% }) %>
+        <td class="num rowtotal">0</td>
+      </tr>
+    <% }) %>
+    </tbody>
+    <tfoot>
+      <tr>
+        <th class="proj">Total</th>
+        <% days.forEach(function (d) { %><th class="num daytotal" data-day="<%= d %>">0</th><% }) %>
+        <th class="num" id="weektotal">0</th>
+      </tr>
+    </tfoot>
+  </table>
+  </div>
+  <% if (!locked) { %>
+  <div class="formbar">
+    <span class="muted small">Enter hours as 7.5 or 7:30. Add notes per entry in the <a href="/day?date=<%= ws %>">day view</a>.</span>
+    <span class="spacer"></span>
+    <button name="action" value="save">Save</button>
+    <button name="action" value="submit" class="primary" data-confirm="Submit this week for approval? You won't be able to edit it unless it is withdrawn or sent back.">Save &amp; submit</button>
+  </div>
+  <% } %>
+</form>
+
+<% if (!locked) { %>
+<form method="get" action="/week" class="addrow">
+  <input type="hidden" name="date" value="<%= ws %>">
+  <% projects.forEach(function (p) { %><input type="hidden" name="add" value="<%= p.id %>"><% }) %>
+  <select name="add" aria-label="Project to add" required>
+    <option value="">Add a project row…</option>
+    <% allProjects.filter(function (p) { return !cells[p.id] && !projects.some(function (x) { return x.id === p.id; }); }).forEach(function (p) { %>
+      <option value="<%= p.id %>"><%= projectLabel(p) %></option>
+    <% }) %>
+  </select>
+  <button>Add row</button>
+</form>
+<template id="rowtpl">
+  <tr>
+    <td class="proj"></td>
+    <% days.forEach(function (d) { %><td class="<%= d === today ? 'today' : '' %>"><input inputmode="decimal" data-day="<%= d %>" data-name="h[p__ID__][<%= d %>]"></td><% }) %>
+    <td class="num rowtotal">0</td>
+  </tr>
+</template>
+<% } %>
+
+<% if (sheet.status === 'submitted') { %>
+<form method="post" action="/week/recall" class="formbar">
+  <%- include('partials/csrf') %>
+  <input type="hidden" name="week" value="<%= ws %>">
+  <button>Withdraw submission</button>
+</form>
+<% } %>
+<%- include('partials/footer') %>

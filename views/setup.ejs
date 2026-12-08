@@ -1,0 +1,15 @@
+<%- include('partials/header') %>
+<section class="auth card">
+  <h1>Set up Timesheet</h1>
+  <p class="muted">Create the first administrator account. This page disappears once it exists.</p>
+  <% if (error) { %><div class="flash error" role="alert"><%= error %></div><% } %>
+  <form method="post" action="/setup" class="stack">
+    <%- include('partials/csrf') %>
+    <% if (needsToken) { %><label>Setup token <input name="token" required></label><% } %>
+    <label>Your name <input name="name" value="<%= values.name || '' %>" required></label>
+    <label>Email <input type="email" name="email" value="<%= values.email || '' %>" required autocomplete="username"></label>
+    <label>Password <input type="password" name="password" minlength="8" required autocomplete="new-password"></label>
+    <button class="primary">Create admin account</button>
+  </form>
+</section>
+<%- include('partials/footer') %>

@@ -1,0 +1,55 @@
+<%- include('partials/header') %>
+<h1>Approvals</h1>
+
+<section>
+  <h2>Waiting for you <span class="count"><%= pending.length %></span></h2>
+  <div class="card flush">
+  <table>
+    <thead><tr><th>Person</th><th>Week</th><th class="num">Hours</th><th>Submitted</th><th></th></tr></thead>
+    <tbody>
+    <% if (!pending.length) { %><tr><td colspan="5" class="empty">Nothing to approve. Nice.</td></tr><% } %>
+    <% pending.forEach(function (t) { %>
+      <tr>
+        <td><%= t.name %></td>
+        <td><%= dates.formatRange(t.week_start, dates.addDays(t.week_start, 6)) %></td>
+        <td class="num"><%= fmtHours(t.total) %></td>
+        <td class="muted"><%= t.submitted_at ? dates.format(t.submitted_at.toISOString().slice(0, 10)) : '' %></td>
+        <td class="actions"><a class="btn primary small" href="/approvals/<%= t.id %>">Review</a></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <h2>Not yet submitted for last week <small class="muted"><%= dates.formatRange(lastWeek, dates.addDays(lastWeek, 6)) %></small></h2>
+  <% if (!missing.length) { %>
+    <p class="muted">Everyone on your team has submitted last week.</p>
+  <% } else { %>
+    <ul class="chips"><% missing.forEach(function (m) { %><li><%= m.name %> <%- include('partials/status', { status: m.status }) %></li><% }) %></ul>
+  <% } %>
+</section>
+
+<section>
+  <h2>Recently reviewed</h2>
+  <div class="card flush">
+  <table>
+    <thead><tr><th>Person</th><th>Week</th><th class="num">Hours</th><th>Status</th><th>By</th><th></th></tr></thead>
+    <tbody>
+    <% if (!recent.length) { %><tr><td colspan="6" class="empty">No reviews yet.</td></tr><% } %>
+    <% recent.forEach(function (t) { %>
+      <tr>
+        <td><%= t.name %></td>
+        <td><%= dates.formatRange(t.week_start, dates.addDays(t.week_start, 6)) %></td>
+        <td class="num"><%= fmtHours(t.total) %></td>
+        <td><%- include('partials/status', { status: t.status }) %></td>
+        <td class="muted"><%= t.reviewer || '' %></td>
+        <td class="actions"><a href="/approvals/<%= t.id %>">View</a></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+</section>
+<%- include('partials/footer') %>

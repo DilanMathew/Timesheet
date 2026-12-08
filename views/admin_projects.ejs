@@ -1,0 +1,67 @@
+<%- include('partials/header', { wide: true }) %>
+<%- include('partials/adminnav') %>
+<h1>Clients &amp; projects</h1>
+<div class="twocol">
+  <section>
+    <h2>Projects</h2>
+    <div class="card flush">
+    <table>
+      <thead><tr><th>Project</th><th>Client</th><th class="num">Rate</th><th class="num">Hours</th><th></th></tr></thead>
+      <tbody>
+      <% if (!projects.length) { %><tr><td colspan="5" class="empty">No projects yet. Add one on the right.</td></tr><% } %>
+      <% projects.forEach(function (p) { %>
+        <tr class="<%= p.active ? '' : 'inactive' %>">
+          <td><%= p.name %><% if (p.code) { %> <span class="muted">(<%= p.code %>)</span><% } %><% if (!p.billable) { %> <span class="badge draft">Non-billable</span><% } %><% if (!p.active) { %> <span class="muted small">(inactive)</span><% } %></td>
+          <td><%= p.client_name || '—' %></td>
+          <td class="num"><%= p.hourly_rate === null ? (p.billable ? '⚠ none' : '—') : p.hourly_rate.toFixed(2) %></td>
+          <td class="num"><%= fmtHours(p.hours) %></td>
+          <td class="actions"><a href="/admin/projects/<%= p.id %>">Edit</a></td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+    </div>
+
+    <h2>Clients</h2>
+    <div class="card flush">
+    <table>
+      <thead><tr><th>Client</th><th>Contact</th><th>Email</th><th></th></tr></thead>
+      <tbody>
+      <% if (!clients.length) { %><tr><td colspan="4" class="empty">No clients yet.</td></tr><% } %>
+      <% clients.forEach(function (c) { %>
+        <tr class="<%= c.active ? '' : 'inactive' %>"><td><%= c.name %><% if (!c.active) { %> <span class="muted small">(inactive)</span><% } %></td><td><%= c.contact_name || '' %></td><td><%= c.email || '' %></td><td class="actions"><a href="/admin/clients/<%= c.id %>">Edit</a></td></tr>
+      <% }) %>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <aside>
+    <h2>Add project</h2>
+    <form method="post" action="/admin/projects" class="card stack">
+      <%- include('partials/csrf') %>
+      <label>Name <input name="name" required></label>
+      <div class="row2">
+        <label>Code <input name="code" placeholder="optional"></label>
+        <label>Hourly rate <input name="hourly_rate" inputmode="decimal" placeholder="e.g. 85"></label>
+      </div>
+      <label>Client
+        <select name="client_id"><option value="">Internal (no client)</option><% clients.filter(function (c) { return c.active; }).forEach(function (c) { %><option value="<%= c.id %>"><%= c.name %></option><% }) %></select>
+      </label>
+      <label class="check"><input type="checkbox" name="billable" checked> Billable to the client</label>
+      <button class="primary">Add project</button>
+    </form>
+
+    <h2>Add client</h2>
+    <form method="post" action="/admin/clients" class="card stack">
+      <%- include('partials/csrf') %>
+      <label>Name <input name="name" required></label>
+      <label>Contact person <input name="contact_name"></label>
+      <label>Billing email <input type="email" name="email"></label>
+      <label>Billing address <textarea name="address" rows="3"></textarea></label>
+      <label>Tax / VAT number <input name="tax_id"></label>
+      <button class="primary">Add client</button>
+    </form>
+  </aside>
+</div>
+<%- include('partials/footer') %>

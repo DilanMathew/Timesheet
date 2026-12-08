@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %> · Timesheet</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+<% if (user) { %>
+<header class="topbar">
+  <a class="brand" href="/">Timesheet</a>
+  <nav>
+    <a href="/day" class="<%= path.startsWith('/day') ? 'on' : '' %>">Day</a>
+    <a href="/week" class="<%= path.startsWith('/week') ? 'on' : '' %>">Week</a>
+    <% if (user.role !== 'employee') { %><a href="/approvals" class="<%= path.startsWith('/approvals') ? 'on' : '' %>">Approvals</a><% } %>
+    <a href="/reports" class="<%= path.startsWith('/reports') ? 'on' : '' %>">Reports</a>
+    <% if (user.role === 'admin') { %>
+      <a href="/billing" class="<%= path.startsWith('/billing') ? 'on' : '' %>">Billing</a>
+      <a href="/admin/users" class="<%= path.startsWith('/admin') ? 'on' : '' %>">Admin</a>
+    <% } %>
+  </nav>
+  <div class="me">
+    <a href="/account"><%= user.name %></a>
+    <form method="post" action="/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link">Sign out</button></form>
+  </div>
+</header>
+<% } %>
+<main class="<%= typeof wide !== 'undefined' && wide ? 'wide' : '' %>">
+<% flash.forEach(function (f) { %>
+  <div class="flash <%= f.type %>" role="<%= f.type === 'error' ? 'alert' : 'status' %>"><%= f.msg %></div>
+<% }) %>

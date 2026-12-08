@@ -1,0 +1,47 @@
+<%- include('partials/header', { wide: true }) %>
+<div class="pagehead">
+  <h1>Reports</h1>
+  <div class="tools"><a class="btn primary" href="/reports.csv?<%= qs %>">Download CSV</a></div>
+</div>
+<form method="get" action="/reports" class="card filters">
+  <label>From <input type="date" name="from" value="<%= f.from %>"></label>
+  <label>To <input type="date" name="to" value="<%= f.to %>"></label>
+  <% if (users.length > 1) { %>
+  <label>Person
+    <select name="user"><option value="">Everyone</option><% users.forEach(function (u) { %><option value="<%= u.id %>" <%= f.user === u.id ? 'selected' : '' %>><%= u.name %></option><% }) %></select>
+  </label>
+  <% } %>
+  <label>Client
+    <select name="client"><option value="">All clients</option><% clients.forEach(function (c) { %><option value="<%= c.id %>" <%= f.client === c.id ? 'selected' : '' %>><%= c.name %></option><% }) %></select>
+  </label>
+  <label>Project
+    <select name="project"><option value="">All projects</option><% projects.forEach(function (p) { %><option value="<%= p.id %>" <%= f.project === p.id ? 'selected' : '' %>><%= projectLabel(p) %></option><% }) %></select>
+  </label>
+  <label>Hours
+    <select name="status"><% Object.keys(STATUS).forEach(function (k) { %><option value="<%= k %>" <%= f.status === k ? 'selected' : '' %>><%= STATUS[k].label %></option><% }) %></select>
+  </label>
+  <label>Group by
+    <select name="group"><% Object.keys(GROUPS).forEach(function (k) { %><option value="<%= k %>" <%= f.group === k ? 'selected' : '' %>><%= GROUPS[k].label %></option><% }) %></select>
+  </label>
+  <button class="primary">Update</button>
+</form>
+
+<div class="stats">
+  <div class="stat"><span>Total hours</span><strong><%= fmtHours(total) %></strong></div>
+  <div class="stat"><span>Billable hours</span><strong><%= fmtHours(billable) %></strong></div>
+  <div class="stat"><span>Billable share</span><strong><%= total ? Math.round(billable / total * 100) : 0 %>%</strong></div>
+</div>
+
+<div class="card flush">
+<table>
+  <thead><tr><% g.heads.forEach(function (h) { %><th><%= h %></th><% }) %><th class="num">Hours</th><th class="num">Billable</th></tr></thead>
+  <tbody>
+  <% if (!rows.length) { %><tr><td colspan="<%= g.heads.length + 2 %>" class="empty">No hours match these filters.</td></tr><% } %>
+  <% rows.forEach(function (r) { %>
+    <tr><% r.labels.forEach(function (l) { %><td><%= f.group === 'date' ? dates.format(l) : l %></td><% }) %><td class="num"><%= fmtHours(r.hours) %></td><td class="num"><%= fmtHours(r.billable) %></td></tr>
+  <% }) %>
+  </tbody>
+  <tfoot><tr><th colspan="<%= g.heads.length %>">Total</th><th class="num"><%= fmtHours(total) %></th><th class="num"><%= fmtHours(billable) %></th></tr></tfoot>
+</table>
+</div>
+<%- include('partials/footer') %>

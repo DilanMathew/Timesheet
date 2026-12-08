@@ -1,0 +1,17 @@
+<%- include('partials/header') %>
+<%- include('partials/adminnav') %>
+<section class="narrow">
+<h1>Edit client</h1>
+<% errors.forEach(function (e) { %><div class="flash error"><%= e %></div><% }) %>
+<form method="post" action="/admin/clients/<%= c.id %>" class="card stack">
+  <%- include('partials/csrf') %>
+  <label>Name <input name="name" value="<%= c.name %>" required></label>
+  <label>Contact person <input name="contact_name" value="<%= c.contact_name || '' %>"></label>
+  <label>Billing email <input type="email" name="email" value="<%= c.email || '' %>"></label>
+  <label>Billing address <textarea name="address" rows="3"><%= c.address || '' %></textarea></label>
+  <label>Tax / VAT number <input name="tax_id" value="<%= c.tax_id || '' %>"></label>
+  <label class="check"><input type="checkbox" name="active" <%= c.active ? 'checked' : '' %>> Active</label>
+  <button class="primary">Save</button>
+</form>
+</section>
+<%- include('partials/footer') %>
