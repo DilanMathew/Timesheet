@@ -113,6 +113,47 @@ router.get('/billing/new', async (req, res) => {
   });
 });
 
+// Creates a proforma from approved, unbilled hours inside an open transaction. Returns its id.
+async function createProforma(db, o) {
+  const settings = (await db.query('SELECT * FROM settings WHERE id = 1 FOR UPDATE')).rows[0];
+  const { rows: [client] } = await db.query('SELECT * FROM clients WHERE id = $1', [o.clientId]);
+  if (!client) throw new UserError('Client not found.');
+  const entries = await unbilledEntries(db, o.clientId, o.from, o.to, true);
+  if (!entries.length) throw new UserError('There are no approved, unbilled hours for this client and period.');
+  const lines = buildLines(entries, o.group, o.from, o.to);
+  if (lines.some((l) => l.amount === null)) throw new UserError('Set an hourly rate on every project before creating the proforma.');
+
+  const subtotal = round2(lines.reduce((a, l) => a + l.amount, 0));
+  const tax = round2(subtotal * settings.tax_rate / 100);
+  const number = `${settings.proforma_prefix}-${o.issueDate.slice(0, 4)}-${String(settings.next_number).padStart(4, '0')}`;
+  await db.query('UPDATE settings SET next_number = next_number + 1 WHERE id = 1');
+
+  const company = {
+    name: settings.company_name, address: settings.company_address, email: settings.company_email,
+    phone: settings.company_phone, tax_id: settings.company_tax_id, bank_details: settings.bank_details,
+    footer: settings.proforma_footer,
+  };
+  const clientSnap = {
+    name: client.name, contact_name: client.contact_name, email: client.email,
+    address: client.address, tax_id: client.tax_id,
+  };
+  const { rows: [pf] } = await db.query(
+    `INSERT INTO proformas (number, client_id, period_from, period_to, issue_date, due_date, currency,
+       tax_label, tax_rate, subtotal, tax, total, notes, client_snapshot, company_snapshot, created_by)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`,
+    [number, client.id, o.from, o.to, o.issueDate, o.dueDate, settings.currency, settings.tax_label,
+      settings.tax_rate, subtotal, tax, round2(subtotal + tax), o.notes, clientSnap, company, o.userId],
+  );
+  for (const [i, l] of lines.entries()) {
+    await db.query(
+      'INSERT INTO proforma_lines (proforma_id, position, description, hours, rate, amount) VALUES ($1,$2,$3,$4,$5,$6)',
+      [pf.id, i + 1, l.description, l.hours, l.rate, l.amount],
+    );
+  }
+  await db.query('UPDATE time_entries SET proforma_id = $1 WHERE id = ANY($2)', [pf.id, entries.map((e) => e.id)]);
+  return pf.id;
+}
+
 router.post('/billing', async (req, res) => {
   const form = readNewForm(req.body);
   const issueDate = dates.isValid(req.body.issue_date) ? req.body.issue_date : dates.today();
@@ -123,45 +164,9 @@ router.post('/billing', async (req, res) => {
 
   let id;
   try {
-    id = await transaction(async (db) => {
-      const settings = (await db.query('SELECT * FROM settings WHERE id = 1 FOR UPDATE')).rows[0];
-      const { rows: [client] } = await db.query('SELECT * FROM clients WHERE id = $1', [form.client]);
-      if (!client) throw new UserError('Client not found.');
-      const entries = await unbilledEntries(db, form.client, form.from, form.to, true);
-      if (!entries.length) throw new UserError('There are no approved, unbilled hours for this client and period.');
-      const lines = buildLines(entries, form.group, form.from, form.to);
-      if (lines.some((l) => l.amount === null)) throw new UserError('Set an hourly rate on every project before creating the proforma.');
-
-      const subtotal = round2(lines.reduce((a, l) => a + l.amount, 0));
-      const tax = round2(subtotal * settings.tax_rate / 100);
-      const number = `${settings.proforma_prefix}-${issueDate.slice(0, 4)}-${String(settings.next_number).padStart(4, '0')}`;
-      await db.query('UPDATE settings SET next_number = next_number + 1 WHERE id = 1');
-
-      const company = {
-        name: settings.company_name, address: settings.company_address, email: settings.company_email,
-        phone: settings.company_phone, tax_id: settings.company_tax_id, bank_details: settings.bank_details,
-        footer: settings.proforma_footer,
-      };
-      const clientSnap = {
-        name: client.name, contact_name: client.contact_name, email: client.email,
-        address: client.address, tax_id: client.tax_id,
-      };
-      const { rows: [pf] } = await db.query(
-        `INSERT INTO proformas (number, client_id, period_from, period_to, issue_date, due_date, currency,
-           tax_label, tax_rate, subtotal, tax, total, notes, client_snapshot, company_snapshot, created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`,
-        [number, client.id, form.from, form.to, issueDate, dueDate, settings.currency, settings.tax_label,
-          settings.tax_rate, subtotal, tax, round2(subtotal + tax), notes, clientSnap, company, req.user.id],
-      );
-      for (const [i, l] of lines.entries()) {
-        await db.query(
-          'INSERT INTO proforma_lines (proforma_id, position, description, hours, rate, amount) VALUES ($1,$2,$3,$4,$5,$6)',
-          [pf.id, i + 1, l.description, l.hours, l.rate, l.amount],
-        );
-      }
-      await db.query('UPDATE time_entries SET proforma_id = $1 WHERE id = ANY($2)', [pf.id, entries.map((e) => e.id)]);
-      return pf.id;
-    });
+    id = await transaction((db) => createProforma(db, {
+      clientId: form.client, from: form.from, to: form.to, group: form.group, issueDate, dueDate, notes, userId: req.user.id,
+    }));
   } catch (err) {
     if (!(err instanceof UserError)) throw err;
     req.flash('error', err.message);
@@ -254,4 +259,6 @@ router.post('/billing-settings', requireRole('admin'), async (req, res) => {
 
 class UserError extends Error {}
 
+router.createProforma = createProforma;
+router.UserError = UserError;
 module.exports = router;

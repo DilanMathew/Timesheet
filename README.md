@@ -64,6 +64,19 @@ The database tables are created automatically on start.
 
 `railway.json` sets the start command and the `/healthz` health check.
 
+## Demo data
+
+To try the app with realistic data (a fictional company, three clients, five staff,
+six weeks of hours in every approval state and two proformas), run on an **empty** database:
+
+```bash
+DEMO_PASSWORD=choose-a-password npm run seed:demo
+```
+
+On Railway, set `SEED_DEMO=1` and `DEMO_PASSWORD` instead; it seeds once on start and
+skips itself if any clients exist. Demo logins: `admin@example.com` (if no admin exists yet),
+`maya@example.com` (manager), `sam@`, `priya@`, `tom@`, `lena@example.com` (employees).
+
 ## Tests
 
 The end-to-end test runs the whole flow (setup, logging hours, submit, approve,
