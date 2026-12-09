@@ -107,6 +107,12 @@
         <% if (p.partner_name) { %><div class="muted small"><%= p.partner_name %></div><% } %>
         <% if (p.tags.length) { %><div class="tags"><% p.tags.forEach(function (t) { %><%- tagChip(t) %><% }) %></div><% } %>
         <% if (p.date_start || p.date_end) { %><div class="muted small"><%- icon('calendar', 'xs') %> <%= p.date_start ? fmtDate(p.date_start, { day: 'numeric', month: 'short' }) : '…' %> → <%= p.date_end ? fmtDate(p.date_end, { day: 'numeric', month: 'short' }) : '…' %></div><% } %>
+        <% if (settings.feat_timesheets && p.allow_timesheets && (p.spent_hours || p.allocated_hours)) { const pc = p.allocated_hours ? Math.round(p.spent_hours / p.allocated_hours * 100) : 0; %>
+          <div class="muted small" title="Time spent / allocated"><%- icon('clock', 'xs') %> <%= fmtHours(p.spent_hours) %><%= p.allocated_hours ? ` / ${fmtHours(p.allocated_hours)} h (${pc}%)` : ' h logged' %></div>
+        <% } %>
+        <% if (settings.feat_ratings && p.ratings_enabled && p.rating_count) { %>
+          <a class="muted small" href="/projects/<%= p.id %>/ratings">😊 <%= Math.round(p.rating_happy / p.rating_count * 100) %>% satisfied (<%= p.rating_count %>)</a>
+        <% } %>
         <% if (p.next_milestone) { %><div class="muted small"><%- icon('flag', 'xs') %> <%= p.next_milestone.name %><%= p.next_milestone.deadline ? ` · ${relDay(p.next_milestone.deadline)}` : '' %></div><% } %>
         <div class="pcard-foot">
           <a class="btn tint sm" href="/projects/<%= p.id %>/tasks"><%= p.open_tasks %> <%= p.task_label %></a>

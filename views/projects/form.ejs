@@ -47,6 +47,21 @@
       </span>
     </label>
   </div>
+  <h3 class="mt">Options</h3>
+  <div class="settings-grid">
+    <% if (settings.feat_timesheets) { %>
+    <label class="setting"><input type="checkbox" name="allow_timesheets" value="1" <%= project.allow_timesheets ? 'checked' : '' %>>
+      <span><strong>Timesheets</strong><small class="muted">Log time on this project’s tasks.</small></span></label>
+    <% } else { %><input type="hidden" name="allow_timesheets" value="<%= project.allow_timesheets ? '1' : '' %>"><% } %>
+    <% if (settings.feat_ratings) { %>
+    <label class="setting"><input type="checkbox" name="ratings_enabled" value="1" <%= project.ratings_enabled ? 'checked' : '' %>>
+      <span><strong>Customer ratings</strong><small class="muted">Ask customers how satisfied they are when tasks reach a stage you mark on the board.</small></span></label>
+    <% } else { %><input type="hidden" name="ratings_enabled" value="<%= project.ratings_enabled ? '1' : '' %>"><% } %>
+    <label class="setting col-flex"><span><strong>Create tasks from emails</strong>
+      <small class="muted">Emails sent to this alias become tasks<%= settings.email_domain ? '' : ' (an administrator sets the mail domain in Settings)' %>.</small></span>
+      <span class="alias"><input name="email_alias" value="<%= project.email_alias || '' %>" placeholder="e.g. support" maxlength="60"><span class="muted">@<%= settings.email_domain || 'your-domain' %></span></span>
+    </label>
+  </div>
   <label class="block">Description<textarea name="description" rows="6" placeholder="What is this project about?"><%= project.description || '' %></textarea></label>
   <div class="actions">
     <button class="btn primary">Save</button>

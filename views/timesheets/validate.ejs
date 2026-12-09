@@ -1,0 +1,31 @@
+<%- include('../partials/header') %>
+<div class="control">
+  <div class="control-left"><div class="crumbs"><h1>Validate timesheets</h1></div></div>
+  <form method="get" class="control-right inline-form">
+    <label class="check">Up to <input type="date" name="upto" value="<%= upto %>" data-autosubmit></label>
+  </form>
+</div>
+<p class="muted small">Validated time is locked: only an administrator can change it afterwards. <%= user.role === 'admin' ? 'You see every project.' : 'You see the projects you manage.' %></p>
+<% if (!groups.length) { %>
+  <div class="empty"><div class="empty-ic"><%- icon('check') %></div><h2>All caught up</h2><p>No unvalidated time up to <%= fmtDate(upto) %>.</p></div>
+<% } else { %>
+<form method="post" action="/timesheets/validate">
+  <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="/timesheets/validate?upto=<%= upto %>">
+  <div class="ts-actions"><label class="check"><input type="checkbox" data-check-all checked> Select all</label><span class="grow"></span>
+    <span class="muted small"><%= fmtHours(total) %> h waiting</span><button class="btn primary"><%- icon('check') %> Validate selected</button></div>
+  <% groups.forEach(function (g) { %>
+  <section class="card table-wrap mt">
+    <table class="grid">
+      <thead><tr><th class="w1"><input type="checkbox" data-check-group checked></th><th colspan="4"><%- avatar(g, 'sm') %> <span class="strong"><%= g.name %></span></th><th class="num"><%= fmtHours(g.hours) %></th></tr></thead>
+      <tbody>
+      <% g.rows.forEach(function (e) { %>
+        <tr><td><input type="checkbox" name="ids" value="<%= e.id %>" checked></td><td class="nowrap"><%= fmtDate(e.date) %></td><td><%= e.project_name %></td>
+          <td><%= e.task_name || '' %></td><td><%= e.description || '' %></td><td class="num"><%= fmtHours(e.hours) %></td></tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </section>
+  <% }) %>
+</form>
+<% } %>
+<%- include('../partials/footer') %>

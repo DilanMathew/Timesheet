@@ -1,0 +1,70 @@
+<%- include('../partials/header') %>
+<%
+  const here = Object.assign({}, query);
+  const periods = [['week', 'This week'], ['last_week', 'Last week'], ['month', 'This month'], ['last_month', 'Last month'], ['year', 'This year'], ['all', 'All time']];
+%>
+<div class="control">
+  <div class="control-left"><div class="crumbs"><h1>Timesheets</h1></div><a class="btn primary" href="/timesheets"><%- icon('plus') %> Log time</a></div>
+  <div class="control-right">
+    <a class="btn" href="<%= url('/timesheets/list', here, { format: 'csv' }) %>"><%- icon('upload') %> Export CSV</a>
+  </div>
+</div>
+<form method="get" action="/timesheets/list" class="filters card pad">
+  <label>Period<select name="period" data-autosubmit>
+    <% periods.forEach(function ([k, l]) { %><option value="<%= k %>" <%= per.p === k ? 'selected' : '' %>><%= l %></option><% }) %>
+    <option value="custom" <%= per.p === 'custom' ? 'selected' : '' %>>Custom dates</option></select></label>
+  <% if (per.p === 'custom') { %>
+    <label>From<input type="date" name="from" value="<%= per.from %>"></label>
+    <label>To<input type="date" name="to" value="<%= per.to %>"></label>
+  <% } %>
+  <% if (manager) { %>
+    <label>Employee<select name="user" data-autosubmit><option value="">Everyone</option>
+      <% users.forEach(function (u) { %><option value="<%= u.id %>" <%= Number(query.user) === u.id ? 'selected' : '' %>><%= u.name %></option><% }) %></select></label>
+  <% } %>
+  <label>Project<select name="project" data-autosubmit><option value="">All projects</option>
+    <% projects.forEach(function (p) { %><option value="<%= p.id %>" <%= Number(query.project) === p.id ? 'selected' : '' %>><%= p.name %></option><% }) %></select></label>
+  <label>Status<select name="state" data-autosubmit>
+    <option value="all">All</option><option value="to_validate" <%= state === 'to_validate' ? 'selected' : '' %>>To validate</option><option value="validated" <%= state === 'validated' ? 'selected' : '' %>>Validated</option></select></label>
+  <label>Group by<select name="group" data-autosubmit>
+    <% for (const [k, l] of Object.entries(GROUPS_TS)) { %><option value="<%= k %>" <%= group === k ? 'selected' : '' %>><%= l %></option><% } %></select></label>
+  <label>Search<input name="q" value="<%= q %>" placeholder="Description, task, project"></label>
+  <% if (query.mine) { %><input type="hidden" name="mine" value="1"><% } %>
+  <% if (query.task) { %><input type="hidden" name="task" value="<%= query.task %>"><% } %>
+  <button class="btn">Apply</button>
+</form>
+<p class="muted small"><%= count %> entr<%= count === 1 ? 'y' : 'ies' %> · <strong><%= fmtHours(total) %> h</strong> · <%= per.p === 'all' ? 'all time' : `${fmtDate(per.from)} – ${fmtDate(per.to)}` %><%= manager ? '' : ' · your own time' %></p>
+<% if (!count) { %>
+  <div class="empty small"><p>No time recorded for these filters.</p></div>
+<% } else { %>
+<div class="card table-wrap">
+<table class="grid">
+  <thead><tr><th>Date</th><th>Employee</th><th>Project</th><th>Task</th><th>Description</th><th class="num">Hours</th><th></th></tr></thead>
+  <% groups.forEach(function (g) { %>
+  <tbody class="group">
+    <% if (group !== 'none') { %><tr class="group-row" data-toggle-group><td colspan="7"><%- icon('down', 'xs caret') %> <strong><%= g.label %></strong> <span class="muted">(<%= g.rows.length %>)</span><span class="right strong"><%= fmtHours(g.hours) %></span></td></tr><% } %>
+    <% g.rows.forEach(function (e) { %>
+    <tr>
+      <td class="nowrap"><%= fmtDate(e.date) %></td>
+      <td><%- avatar({ name: e.user_name, color: e.user_color }, 'sm') %> <%= e.user_name %></td>
+      <td><%= e.project_name %></td>
+      <td><% if (e.task_id) { %><a href="/tasks/<%= e.task_id %>?tab=timesheets"><%= e.task_name %></a><% } %></td>
+      <td><%= e.description || '' %></td>
+      <td class="num"><%= fmtHours(e.hours) %></td>
+      <td class="num nowrap">
+        <% if (e.validated) { %><span class="pill ok" title="Validated">Validated</span><% } %>
+        <% if (user.role === 'admin' || (e.user_id === user.id && !e.validated)) { %>
+          <a class="icon-btn" href="/timesheets/<%= e.id %>/edit?back=<%= encodeURIComponent(url('/timesheets/list', query)) %>" title="Edit"><%- icon('edit', 'xs') %></a>
+        <% } %>
+        <% if (e.validated && user.role === 'admin') { %>
+          <form method="post" action="/timesheets/<%= e.id %>/unvalidate" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="<%= url('/timesheets/list', query) %>"><button class="linklike small">Reopen</button></form>
+        <% } %>
+      </td>
+    </tr>
+    <% }) %>
+  </tbody>
+  <% }) %>
+  <tfoot><tr><th colspan="5">Total</th><td class="num strong"><%= fmtHours(total) %></td><td></td></tr></tfoot>
+</table>
+</div>
+<% } %>
+<%- include('../partials/footer') %>

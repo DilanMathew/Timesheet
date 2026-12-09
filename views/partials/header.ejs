@@ -23,6 +23,18 @@
         <a href="/tasks?view=analysis&filter=open">Task Analysis</a>
       </div>
     </details>
+    <% if (settings.feat_timesheets) { %>
+    <details class="menu">
+      <summary class="<%= path.startsWith('/timesheets') ? 'on' : '' %>">Timesheets <%- icon('down', 'xs') %></summary>
+      <div class="menu-pop">
+        <a href="/timesheets">My Timesheets</a>
+        <a href="/timesheets/list?period=month">All Timesheets</a>
+        <a href="/timesheets/validate">To Validate</a>
+        <% if (settings.feat_leaderboard) { %><a href="/timesheets/leaderboard">Leaderboard</a><% } %>
+        <a href="/timesheets/list?period=month&group=project">Report by project</a>
+      </div>
+    </details>
+    <% } %>
     <details class="menu">
       <summary class="<%= path.startsWith('/config') ? 'on' : '' %>">Configuration <%- icon('down', 'xs') %></summary>
       <div class="menu-pop">
@@ -32,12 +44,21 @@
           <% if (settings.feat_project_stages) { %><a href="/config/project-stages">Project Stages</a><% } %>
           <a href="/config/tags">Tags</a>
           <a href="/config/activity-types">Activity Types</a>
+          <a href="/config/automations">Automation Rules</a>
           <a href="/config/users">Users</a>
         <% } %>
       </div>
     </details>
   </nav>
   <div class="topbar-right">
+    <% if (typeof timer !== 'undefined' && timer) { %>
+      <form method="post" action="/timer/stop" class="timer-pill">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <a href="/tasks/<%= timer.task_id %>" title="Timer running on “<%= timer.task_name %>”"><span class="rec-dot"></span><span class="ellipsis"><%= timer.task_name %></span>
+          <strong data-elapsed="<%= new Date(timer.started_at).getTime() %>">00:00:00</strong></a>
+        <button title="Stop and record the time"><%- icon('check', 'xs') %> Stop</button>
+      </form>
+    <% } %>
     <a class="bell <%= path === '/activities' ? 'on' : '' %>" href="/activities" title="My activities"><%- icon('clock') %><% if (activityCount) { %><span class="badge"><%= activityCount %></span><% } %></a>
     <details class="menu right">
       <summary class="me"><%- avatar(user) %><span class="me-name"><%= user.name %></span></summary>

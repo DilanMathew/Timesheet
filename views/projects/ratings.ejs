@@ -1,0 +1,29 @@
+<%- include('../partials/header') %>
+<%- include('../partials/project-tabs', { active: 'ratings' }) %>
+<div class="rating-summary card pad">
+  <% [5, 3, 1].forEach(function (v) { const f = { 5: ['😊', 'Satisfied', 'good'], 3: ['😐', 'Okay', 'okay'], 1: ['😞', 'Dissatisfied', 'bad'] }[v]; %>
+    <div class="rs <%= f[2] %>"><span class="face"><%= f[0] %></span><strong><%= pct[v] %>%</strong><span class="muted small"><%= f[1] %></span></div>
+  <% }) %>
+  <div class="rs"><strong><%= rated.length %></strong><span class="muted small">ratings · <%= rows.length - rated.length %> waiting</span></div>
+</div>
+<% if (!rows.length) { %>
+  <div class="empty small"><p>No ratings yet. On the task board, open a stage’s menu and choose “Ask for a rating in this stage”, or ask from a task’s gear menu.</p></div>
+<% } else { %>
+<div class="card table-wrap mt">
+  <table class="grid">
+    <thead><tr><th>Task</th><th>Customer</th><th>Rating</th><th>Feedback</th><th>Date</th></tr></thead>
+    <tbody>
+    <% rows.forEach(function (r) { %>
+      <tr>
+        <td><a href="/tasks/<%= r.task_id %>"><%= r.task_name %></a></td>
+        <td><%= r.partner_name || '' %></td>
+        <td><%= r.rating ? { 5: '😊 Satisfied', 3: '😐 Okay', 1: '😞 Dissatisfied' }[r.rating] : 'Waiting for an answer' %></td>
+        <td><%= r.feedback || '' %></td>
+        <td class="nowrap"><%= new Date(r.rated_at || r.requested_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) %></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+</div>
+<% } %>
+<%- include('../partials/footer') %>

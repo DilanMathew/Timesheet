@@ -9,6 +9,7 @@ if (!url) {
   return;
 }
 process.env.DATABASE_URL = url;
+process.env.INBOUND_EMAIL_TOKEN = 'test-inbound-token';
 const { pool, migrate } = require('../src/db');
 const { createApp } = require('../src/app');
 
@@ -85,7 +86,7 @@ test('creating a project adds starter stages and a favourite', async () => {
   await admin.post('/config/customers', { name: 'Globex' });
   const [cust] = await q("SELECT id FROM partners WHERE name = 'Globex'");
   await admin.get('/projects/new');
-  const r = await admin.post('/projects', [['name', 'Website'], ['partner_id', String(cust.id)], ['allocated_hours', '40'], ['tags', 'new:Web'], ['task_label', 'Tickets']]);
+  const r = await admin.post('/projects', [['name', 'Website'], ['partner_id', String(cust.id)], ['allocated_hours', '40'], ['tags', 'new:Web'], ['task_label', 'Tickets'], ['allow_timesheets', '1']]);
   pid = Number(/projects\/(\d+)/.exec(r.location)[1]);
   stages = await q('SELECT * FROM task_stages WHERE project_id = $1 ORDER BY sequence', [pid]);
   assert.deepEqual(stages.map((s) => s.name), ['To Do', 'In Progress', 'Done', 'Cancelled']);
@@ -245,6 +246,160 @@ test('sample project loads without creating users', async () => {
   assert.match(r.location, /\/projects\/\d+\/tasks/);
   assert.equal((await q('SELECT count(*)::int AS n FROM users'))[0].n, before);
   assert.equal((await admin.get(r.location)).status, 200);
+});
+
+// ---------- Stage 2 ----------
+test('timer: start, switch tasks, stop with rounding', async () => {
+  await admin.get(`/tasks/${t1}`);
+  await admin.post('/timer/start', { task_id: String(t1) });
+  assert.equal((await q('SELECT task_id FROM timers'))[0].task_id, t1);
+  assert.match((await admin.get('/projects')).text, /timer-pill/);
+  await admin.post('/timer/start', { task_id: String(t2) });
+  const first = await q('SELECT * FROM timesheets WHERE task_id = $1', [t1]);
+  assert.equal(first.length, 1, 'switching stops and records the previous timer');
+  assert.equal(first[0].hours, 0.25, 'rounded up to the 15-minute minimum');
+  await pool.query("UPDATE timers SET started_at = now() - interval '47 minutes'");
+  await admin.post('/timer/stop', { description: 'Coding' });
+  const [e] = await q('SELECT * FROM timesheets WHERE task_id = $1', [t2]);
+  assert.equal(e.hours, 1, '47 minutes round up to 1:00');
+  assert.equal(e.description, 'Coding');
+  assert.equal((await q('SELECT count(*)::int AS n FROM timers'))[0].n, 0);
+});
+
+let monday;
+test('weekly grid: enter, change and clear hours', async () => {
+  monday = (await q("SELECT date_trunc('week', CURRENT_DATE)::date AS d"))[0].d;
+  await member.get('/timesheets');
+  const cell = (day, v) => [`h|${pid}|${t2}|${day}`, v];
+  await member.post('/timesheets/grid', [['week', monday], cell(monday, '7:30')]);
+  let rows = await q('SELECT * FROM timesheets WHERE user_id = (SELECT id FROM users WHERE email = $1)', ['ben@example.com']);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].hours, 7.5);
+  await member.get('/timesheets');
+  await member.post('/timesheets/grid', [['week', monday], cell(monday, '6')]);
+  rows = await q('SELECT * FROM timesheets WHERE user_id = (SELECT id FROM users WHERE email = $1)', ['ben@example.com']);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].hours, 6);
+  const page = await member.get(`/timesheets?week=${monday}`);
+  assert.match(page.text, /value="06:00"/);
+  await member.post('/timesheets/grid', [['week', monday], cell(monday, 'abc')]);
+  assert.equal((await q('SELECT hours FROM timesheets WHERE id = $1', [rows[0].id]))[0].hours, 6, 'bad input is refused');
+});
+
+test('validation locks entries; members see only their own time', async () => {
+  const [ben] = await q("SELECT id FROM users WHERE email = 'ben@example.com'");
+  const [entry] = await q('SELECT id FROM timesheets WHERE user_id = $1', [ben.id]);
+  await member.get('/timesheets/list');
+  assert.equal((await member.get('/timesheets/validate')).status, 403);
+  const list = await member.get('/timesheets/list?period=all');
+  assert.doesNotMatch(list.text, /Coding/, 'admin entries are hidden from members');
+  await admin.get('/timesheets/validate');
+  const v = await admin.get(`/timesheets/validate?upto=${monday}`);
+  assert.match(v.text, /Ben Member/);
+  await admin.post('/timesheets/validate', [['ids', String(entry.id)]]);
+  assert.equal((await q('SELECT validated FROM timesheets WHERE id = $1', [entry.id]))[0].validated, true);
+  await member.get('/timesheets');
+  await member.post('/timesheets/grid', [['week', monday], [`h|${pid}|${t2}|${monday}`, '9']]);
+  assert.equal((await q('SELECT hours FROM timesheets WHERE id = $1', [entry.id]))[0].hours, 6, 'validated time is locked');
+  assert.equal((await member.get(`/timesheets/${entry.id}/edit`)).status, 403);
+});
+
+test('timesheet list CSV export and leaderboard', async () => {
+  await admin.get('/timesheets/list');
+  const csv = await admin.get('/timesheets/list?period=all&format=csv');
+  assert.equal(csv.status, 200);
+  const lines = csv.text.trim().split(/\r\n/);
+  assert.match(lines[0], /Date,Employee,Project,Customer,Task,Description,Hours,Validated/);
+  assert.equal(lines.length, 1 + (await q('SELECT count(*)::int AS n FROM timesheets'))[0].n);
+  const lb = await member.get('/timesheets/leaderboard');
+  assert.equal(lb.status, 200);
+  assert.match(lb.text, /Ben Member/);
+});
+
+test('automation rules run on stage, tag and create events', async () => {
+  await admin.get('/config/automations');
+  await admin.post('/config/automations', { name: 'Done closes', trigger: 'stage', trigger_stage: 'done', action: 'set_state', p_state: 'done', active: '1' });
+  const [tag] = await q("SELECT id FROM tags WHERE name = 'Web'");
+  const [todo] = await q("SELECT id FROM activity_types WHERE name = 'To-Do'");
+  await admin.post('/config/automations', { name: 'Web gets a to-do', trigger: 'tag', trigger_tag: String(tag.id), action: 'activity', p_type: String(todo.id), p_days: '1', p_summary: 'Check the site', active: '1' });
+  await admin.post('/config/automations', { name: 'Star new', project_id: String(pid), trigger: 'created', action: 'star', active: '1' });
+  assert.equal((await q("SELECT count(*)::int AS n FROM automations WHERE name NOT LIKE 'Sample%'"))[0].n, 3);
+
+  await admin.get(`/projects/${pid}/tasks`);
+  await admin.post('/tasks', { quick: '1', project_id: String(pid), stage_id: String(stages[0].id), name: 'Automated one' });
+  const [t] = await q("SELECT * FROM tasks WHERE name = 'Automated one'");
+  assert.equal(t.priority, true, 'created rule starred it');
+  const [doneStage] = await q("SELECT id FROM task_stages WHERE project_id = $1 AND name = 'Done'", [pid]);
+  await admin.api(`/api/tasks/${t.id}/move`, { stage_id: doneStage.id, order: [t.id] });
+  assert.equal((await q('SELECT state FROM tasks WHERE id = $1', [t.id]))[0].state, 'done', 'stage rule closed it');
+
+  await admin.get(`/tasks/${t.id}`);
+  await admin.post(`/tasks/${t.id}`, [['name', 'Automated one'], ['project_id', String(pid)], ['stage_id', String(doneStage.id)], ['tags', String(tag.id)], ['state', 'done']]);
+  const acts = await q('SELECT summary FROM activities WHERE task_id = $1', [t.id]);
+  assert.deepEqual(acts.map((a) => a.summary), ['Check the site']);
+  const notes = await q("SELECT body FROM messages WHERE task_id = $1 AND body LIKE 'Automation%'", [t.id]);
+  assert.equal(notes.length, 3);
+  const [rule] = await q("SELECT id FROM automations WHERE name = 'Done closes'");
+  await admin.post(`/config/automations/${rule.id}/toggle`, {});
+  assert.equal((await q('SELECT active FROM automations WHERE id = $1', [rule.id]))[0].active, false);
+});
+
+test('web form creates a task and a customer; bots are ignored', async () => {
+  await admin.get(`/projects/${pid}/updates`);
+  await admin.post(`/projects/${pid}/webform`, {});
+  const [{ form_token: tok }] = await q('SELECT form_token FROM projects WHERE id = $1', [pid]);
+  const visitor = new Client();
+  const page = await visitor.get(`/f/${tok}`);
+  assert.equal(page.status, 200);
+  assert.equal((await visitor.post(`/f/${tok}`, { name: 'Zoe', email: 'bad', subject: 'x' })).status, 400);
+  await visitor.post(`/f/${tok}`, { name: 'Zoe Client', email: 'zoe@client.test', subject: 'Contact form is broken', description: 'It shows an error.' });
+  const [t] = await q("SELECT * FROM tasks WHERE name = 'Contact form is broken'");
+  assert.ok(t);
+  const [p] = await q('SELECT name FROM partners WHERE id = $1', [t.partner_id]);
+  assert.equal(p.name, 'Zoe Client');
+  await visitor.post(`/f/${tok}`, { name: 'Bot', email: 'bot@spam.test', subject: 'Buy now', website: 'http://spam' });
+  assert.equal((await q("SELECT count(*)::int AS n FROM tasks WHERE name = 'Buy now'"))[0].n, 0);
+  await admin.post(`/projects/${pid}/webform`, { revoke: '1' });
+  assert.equal((await new Client().get(`/f/${tok}`)).status, 404);
+});
+
+test('inbound email creates tasks by alias and appends replies', async () => {
+  await admin.get(`/projects/${pid}/edit`);
+  await admin.post(`/projects/${pid}`, [['name', 'Website'], ['email_alias', 'web'], ['allow_timesheets', '1'], ['ratings_enabled', '1']]);
+  const send = (body, token = 'test-inbound-token') => fetch(`${base}/inbound/email?token=${token}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  assert.equal((await send({ From: 'a@b.c', To: 'web@x.test', Subject: 'Hi' }, 'nope')).status, 401);
+  const r = await send({ From: 'Max Mail <max@mail.test>', To: 'web@tasks.example.com', Subject: 'Logo is blurry', TextBody: 'See attached.' });
+  const body = await r.json();
+  assert.equal(body.action, 'created');
+  const [t] = await q('SELECT * FROM tasks WHERE id = $1', [body.task]);
+  assert.equal(t.name, 'Logo is blurry');
+  assert.equal(t.project_id, pid);
+  const r2 = await (await send({ from: 'max@mail.test', to: 'web@tasks.example.com', subject: `Re: Logo is blurry [#${t.id}]`, text: 'Any news?' })).json();
+  assert.equal(r2.action, 'appended');
+  const msgs = await q("SELECT author_email, body FROM messages WHERE task_id = $1 AND kind = 'message' ORDER BY id", [t.id]);
+  assert.equal(msgs[msgs.length - 1].body, 'Any news?');
+  assert.equal((await send({ From: 'a@b.c', To: 'nobody@x.test', Subject: 'Hi' })).status, 404);
+});
+
+test('ratings: requested on entering a marked stage, answered by the customer', async () => {
+  const [cust] = await q("SELECT id FROM partners WHERE name = 'Globex'");
+  await pool.query("UPDATE partners SET email = 'globex@example.com' WHERE id = $1", [cust.id]);
+  const [review] = await q("SELECT id FROM task_stages WHERE project_id = $1 AND name = 'In Progress'", [pid]);
+  await admin.get(`/projects/${pid}/tasks`);
+  await admin.api(`/api/stages/${review.id}`, { rating_request: true });
+  await admin.post('/tasks', { quick: '1', project_id: String(pid), stage_id: String(stages[0].id), name: 'Rate me', partner_id: String(cust.id) });
+  const [t] = await q("SELECT id FROM tasks WHERE name = 'Rate me'");
+  await admin.api(`/api/tasks/${t.id}/move`, { stage_id: review.id, order: [t.id] });
+  const [r] = await q('SELECT * FROM ratings WHERE task_id = $1', [t.id]);
+  assert.ok(r, 'rating requested automatically');
+  const customer = new Client();
+  assert.match((await customer.get(`/rate/${r.token}?r=5`)).text, /value="5" checked/);
+  await customer.post(`/rate/${r.token}`, { rating: '1', feedback: 'Too slow' });
+  const [after] = await q('SELECT rating, feedback FROM ratings WHERE id = $1', [r.id]);
+  assert.deepEqual(after, { rating: 1, feedback: 'Too slow' });
+  const page = await admin.get(`/projects/${pid}/ratings`);
+  assert.match(page.text, /Too slow/);
+  assert.equal((await new Client().get('/rate/0123456789abcdef0123456789abcdef')).status, 404);
 });
 
 test('members cannot delete projects they do not manage; admins can', async () => {

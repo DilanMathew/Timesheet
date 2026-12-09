@@ -59,7 +59,7 @@
       <div class="activity">
         <span class="act-ic <%= st %>"><%- icon(a.icon) %></span>
         <div class="grow">
-          <div><strong class="<%= st %>-text"><%= st === 'overdue' ? `${-daysBetween(today(), a.due_date)} days overdue` : st === 'today' ? 'Today' : relDay(a.due_date) %>:</strong>
+          <div><strong class="<%= st %>-text"><%= st === 'overdue' ? (function (n) { return `${n} day${n === 1 ? '' : 's'} overdue`; })(-daysBetween(today(), a.due_date)) : st === 'today' ? 'Today' : relDay(a.due_date) %>:</strong>
             <%= a.type_name %><%= a.summary ? ` · ${a.summary}` : '' %> <span class="muted small">for <%= a.user_name %></span></div>
           <% if (a.note) { %><div class="muted small"><%= a.note %></div><% } %>
           <form method="post" action="/activities/<%= a.id %>" class="act-actions">
@@ -82,9 +82,9 @@
         <div class="sep"><span><%= day === new Date().toDateString() ? 'Today' : new Date(m.created_at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) %></span></div>
     <% } %>
       <div class="msg kind-<%= m.kind %>">
-        <%- avatar({ name: m.author_name || 'System', color: m.author_color }, 'sm') %>
+        <%- avatar({ name: m.author_name || m.author_email || 'System', color: m.author_color ?? 10 }, 'sm') %>
         <div class="grow">
-          <div class="msg-head"><strong><%= m.author_name || 'System' %></strong> <span class="muted small" title="<%= new Date(m.created_at).toLocaleString('en-GB') %>"><%= timeAgo(m.created_at) %></span>
+          <div class="msg-head"><strong><%= m.author_name || m.author_email || 'System' %></strong><% if (!m.author_name && m.author_email) { %> <span class="pill ext">Customer</span><% } %> <span class="muted small" title="<%= new Date(m.created_at).toLocaleString('en-GB') %>"><%= timeAgo(m.created_at) %></span>
             <% if (m.kind === 'note') { %><span class="pill">Note</span><% } else if (m.kind === 'activity') { %><span class="pill ok">Activity</span><% } %></div>
           <% if (m.kind === 'tracking') { %>
             <ul class="tracking">

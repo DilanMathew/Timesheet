@@ -3,6 +3,7 @@ const { query, transaction } = require('../db');
 const U = require('../util');
 const T = require('../services/tasks');
 const { loadProject, resolveTags } = require('./projects');
+const ratings = require('../services/ratings');
 
 const router = express.Router();
 const VIEWS = ['kanban', 'list', 'calendar', 'timeline', 'analysis'];
@@ -58,7 +59,8 @@ async function renderTasks(req, res, project) {
     }
     if (view === 'timeline' && !req.query.group) ctx.group = 'assignee';
   } else if (view === 'analysis') {
-    const measure = req.query.measure === 'hours' ? 'hours' : 'count';
+    const measure = ['hours', 'spent'].includes(req.query.measure) ? req.query.measure : 'count';
+    const val = (rows) => (measure === 'count' ? rows.length : rows.reduce((s, r) => s + (measure === 'hours' ? r.allocated_hours : r.spent_hours), 0));
     const col = T.GROUPS[req.query.col] && req.query.col !== group ? req.query.col : (group === 'state' ? 'none' : 'state');
     const rowsG = T.groupRows(tasks, group);
     if (project && group === 'stage') {
@@ -71,9 +73,9 @@ async function renderTasks(req, res, project) {
       const m = {};
       for (const c of sub) {
         colKeys.set(c.key, c.label);
-        m[c.key] = measure === 'hours' ? c.rows.reduce((s, r) => s + r.allocated_hours, 0) : c.rows.length;
+        m[c.key] = val(c.rows);
       }
-      return { key: g.key, label: g.label, cells: m, total: measure === 'hours' ? g.rows.reduce((s, r) => s + r.allocated_hours, 0) : g.rows.length };
+      return { key: g.key, label: g.label, cells: m, total: val(g.rows) };
     });
     const allCols = T.groupRows(tasks, col).map((c) => ({ key: c.key, label: c.label }));
     ctx.pivot = { measure, col, rows: cells, cols: allCols.length ? allCols : [...colKeys].map(([key, label]) => ({ key, label })) };
@@ -120,7 +122,7 @@ router.get('/tasks/new', async (req, res) => {
     id: null, name: '', project_id: project.id, project_name: project.name, stage_id: stage.id, parent_id: parentId, state: 'in_progress',
     assignees: [{ id: req.user.id, name: req.user.name, color: req.user.color }], tags: [], partner_id: project.partner_id, allocated_hours: 0, display_state: 'in_progress',
   };
-  res.render('tasks/form', { title: 'New task', task, project, ...data, recurrence: null, subtasks: [], deps: [], depCandidates: [], messages: [], activities: [], followers: [], isFollower: false, error: null });
+  res.render('tasks/form', { title: 'New task', task, project, ...data, timesheets: [], taskRatings: [], recurrence: null, subtasks: [], deps: [], depCandidates: [], messages: [], activities: [], followers: [], isFollower: false, error: null });
 });
 
 function readTaskForm(body) {
@@ -203,6 +205,10 @@ router.post('/tasks', async (req, res) => {
     for (const gid of await resolveTags(db, f.tags)) await db.query('INSERT INTO task_tags VALUES ($1, $2) ON CONFLICT DO NOTHING', [t.id, gid]);
     await T.follow(db, t.id, [req.user.id, ...f.assignees]);
     await T.note(db, t.id, req.user.id, 'Task created.');
+    await T.emit(db, t.id, { type: 'created' }, { userId: req.user.id });
+    for (const { tag_id: g } of (await db.query('SELECT tag_id FROM task_tags WHERE task_id = $1', [t.id])).rows) {
+      await T.emit(db, t.id, { type: 'tag', value: g }, { userId: req.user.id });
+    }
     return t.id;
   });
   if (quick) return res.redirect(back || `/projects/${f.project_id}/tasks`);
@@ -229,11 +235,16 @@ router.get('/tasks/:id', async (req, res) => {
     query('SELECT u.id, u.name, u.color FROM task_followers f JOIN users u ON u.id = f.user_id WHERE f.task_id = $1 ORDER BY u.name', [task.id]),
     task.recurrence_id ? query('SELECT * FROM task_recurrences WHERE id = $1', [task.recurrence_id]) : { rows: [] },
   ]);
+  const [{ rows: timesheets }, { rows: taskRatings }] = await Promise.all([
+    query(`SELECT ts.*, u.name AS user_name, u.color AS user_color FROM timesheets ts JOIN users u ON u.id = ts.user_id
+      WHERE ts.task_id = $1 ORDER BY ts.date DESC, ts.id DESC`, [task.id]),
+    query('SELECT * FROM ratings WHERE task_id = $1 ORDER BY requested_at DESC', [task.id]),
+  ]);
   const { rows: blocking } = await query(`SELECT t.id, t.name, t.state FROM task_dependencies d JOIN tasks t ON t.id = d.task_id WHERE d.depends_on_id = $1`, [task.id]);
   res.render('tasks/form', {
     title: task.name, task, project, ...data, subtasks, deps: deps.rows, depCandidates: cands.rows, blocking,
     messages: messages.rows, activities: activities.rows, followers: followers.rows, isFollower: followers.rows.some((u) => u.id === req.user.id),
-    recurrence: rec.rows[0] || null, error: null,
+    recurrence: rec.rows[0] || null, error: null, timesheets, taskRatings,
   });
 });
 
@@ -255,7 +266,6 @@ router.post('/tasks/:id', async (req, res) => {
     const changes = [
       { field: 'Name', old: old.name, new: f.name },
       { field: 'Project', old: await label('projects', old.project_id), new: await label('projects', f.project_id) },
-      { field: 'Stage', old: await label('task_stages', old.stage_id), new: await label('task_stages', f.stage_id) },
       { field: 'Assignees', old: await names('SELECT name FROM users WHERE id = ANY($1) ORDER BY name', oldAssignees), new: await names('SELECT name FROM users WHERE id = ANY($1) ORDER BY name', f.assignees) },
       { field: 'Deadline', old: U.fmtDate(old.deadline), new: U.fmtDate(f.deadline) },
       { field: 'Milestone', old: await label('milestones', old.milestone_id), new: await label('milestones', f.milestone_id) },
@@ -263,7 +273,8 @@ router.post('/tasks/:id', async (req, res) => {
       { field: 'Allocated time', old: U.fmtHours(old.allocated_hours), new: U.fmtHours(f.allocated_hours) },
     ];
     const rec = await saveRecurrence(db, old.recurrence_id, f, req.settings);
-    await db.query(`UPDATE tasks SET name = $2, project_id = $3, stage_id = $4, milestone_id = $5, partner_id = $6, parent_id = $7, recurrence_id = $8,
+    const oldTags = (await db.query('SELECT tag_id FROM task_tags WHERE task_id = $1', [id])).rows.map((r) => r.tag_id);
+    await db.query(`UPDATE tasks SET name = $2, project_id = $3, stage_id = CASE WHEN $3 = project_id THEN stage_id ELSE $4 END, milestone_id = $5, partner_id = $6, parent_id = $7, recurrence_id = $8,
         priority = $9, deadline = $10, date_start = $11, date_end = $12, allocated_hours = $13, description = COALESCE($14, description), updated_at = now()
       WHERE id = $1`,
     [id, f.name, f.project_id, f.stage_id, f.milestone_id, f.partner_id, f.parent_id, rec, f.priority, f.deadline, f.date_start, f.date_end,
@@ -273,9 +284,12 @@ router.post('/tasks/:id', async (req, res) => {
     for (const uid of f.assignees) await db.query('INSERT INTO task_assignees VALUES ($1, $2) ON CONFLICT DO NOTHING', [id, uid]);
     await T.follow(db, id, f.assignees.filter((u) => !oldAssignees.includes(u)));
     await db.query('DELETE FROM task_tags WHERE task_id = $1', [id]);
-    for (const gid of await resolveTags(db, f.tags)) await db.query('INSERT INTO task_tags VALUES ($1, $2) ON CONFLICT DO NOTHING', [id, gid]);
+    const newTags = await resolveTags(db, f.tags);
+    for (const gid of newTags) await db.query('INSERT INTO task_tags VALUES ($1, $2) ON CONFLICT DO NOTHING', [id, gid]);
     await T.track(db, id, req.user.id, changes);
+    if (f.stage_id) await T.setStage(db, id, f.stage_id, req.user.id);
     if (f.state && f.state !== old.state) await T.setState(db, id, f.state, req.user.id);
+    for (const gid of newTags.filter((g) => !oldTags.includes(g))) await T.emit(db, id, { type: 'tag', value: gid }, { userId: req.user.id });
   });
   req.flash('ok', 'Saved.');
   res.redirect(`/tasks/${id}`);
@@ -301,6 +315,13 @@ router.post('/tasks/:id/messages', async (req, res) => {
   res.redirect(`/tasks/${id}#chatter`);
 });
 
+router.post('/tasks/:id/rating', async (req, res) => {
+  const id = U.toInt(req.params.id);
+  const r = await transaction((db) => ratings.request(db, id, req.user.id));
+  if (r) req.flash('ok', r.sent ? 'Rating request emailed to the customer.' : 'Rating link created. Copy it from the chatter and send it to your customer.');
+  res.redirect(`/tasks/${id}#chatter`);
+});
+
 router.post('/tasks/:id/follow', async (req, res) => {
   const id = U.toInt(req.params.id);
   const uid = U.toInt(req.body.user_id) || req.user.id;
@@ -323,6 +344,7 @@ router.post('/tasks/:id/subtasks', async (req, res) => {
       if (uid) await db.query('INSERT INTO task_assignees VALUES ($1, $2)', [t.id, uid]);
       await T.follow(db, t.id, [req.user.id, ...(uid ? [uid] : [])]);
       await T.note(db, id, req.user.id, `Sub-task added: ${name}`);
+      await T.emit(db, t.id, { type: 'created' }, { userId: req.user.id });
     });
   }
   res.redirect(`/tasks/${id}?tab=subtasks`);

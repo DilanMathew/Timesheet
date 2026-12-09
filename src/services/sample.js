@@ -77,6 +77,24 @@ async function load(db, user) {
 
   await T.note(db, tasks.layout, user.id, 'Client asked for more meeting space in option A.', 'message');
   await T.track(db, tasks.layout, user.id, [{ field: 'Status', old: 'In Progress', new: 'Changes Requested' }]);
+  // Stage 2: time logged over the last two weeks, a rating and a rule.
+  await db.query('UPDATE projects SET ratings_enabled = TRUE WHERE id = $1', [p.id]);
+  await db.query('UPDATE task_stages SET rating_request = TRUE WHERE id = $1', [stages.Done]);
+  const log = [['brief', -13, 2.5, 'Kick-off meeting with the client'], ['brief', -12, 1.5, 'Wrote up the brief'],
+    ['layout', -8, 3, 'Measured the space'], ['layout', -7, 4, 'Option A drawings'], ['layout', -6, 2.5, 'Option B drawings'],
+    ['palette', -3, 2, 'Sample boards'], ['wiring', -2, 6, 'Room A sockets'], ['wiring', -1, 5.5, 'Room B first fix'],
+    ['desks', -1, 1, 'Supplier calls'], ['layout', 0, 1.5, 'Client feedback']];
+  for (const [task, day, hours, desc] of log) {
+    const date = d(day);
+    const wd = new Date(`${date}T00:00:00Z`).getUTCDay();
+    await db.query('INSERT INTO timesheets (user_id, project_id, task_id, date, hours, description, validated, validated_by, validated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
+      [user.id, p.id, tasks[task], wd === 0 ? d(day - 2) : wd === 6 ? d(day - 1) : date, hours, desc, day < -7, day < -7 ? user.id : null, day < -7 ? new Date() : null]);
+  }
+  await db.query(`INSERT INTO ratings (task_id, partner_id, token, rating, feedback, requested_by, rated_at)
+    VALUES ($1, $2, md5(random()::text), 5, 'Very clear brief, thank you!', $3, now())`, [tasks.brief, partner.id, user.id]);
+  await db.query(`INSERT INTO automations (name, project_id, trigger, trigger_value, action, params)
+    VALUES ('Sample: close tasks moved to Done', $1, 'stage', 'Done', 'set_state', '{"state":"done"}')`, [p.id]);
+
   await db.query(`INSERT INTO project_updates (project_id, author_id, name, status, progress, description, date)
     VALUES ($1, $2, 'Week 2 update', 'on_track', 35, 'Design is in review. Electrical work started on time.', $3)`, [p.id, user.id, d(-1)]);
   return p.id;

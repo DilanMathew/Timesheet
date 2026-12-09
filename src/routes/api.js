@@ -16,10 +16,7 @@ router.post('/tasks/:id/move', async (req, res) => {
     if (!t) return null;
     const { rows: [stage] } = await db.query('SELECT * FROM task_stages WHERE id = $1 AND project_id = $2', [stageId, t.project_id]);
     if (!stage) return null;
-    if (t.stage_id !== stage.id) {
-      await db.query('UPDATE tasks SET stage_id = $2, updated_at = now() WHERE id = $1', [id, stage.id]);
-      await T.track(db, id, req.user.id, [{ field: 'Stage', old: t.stage_name || '', new: stage.name }]);
-    }
+    await T.setStage(db, id, stage.id, req.user.id);
     for (const [i, tid] of order.entries()) {
       await db.query('UPDATE tasks SET sequence = $3 WHERE id = $1 AND project_id = $2', [tid, t.project_id, i + 1]);
     }
@@ -116,7 +113,8 @@ router.post('/stages/:id', async (req, res) => {
   const name = req.body.name === undefined ? null : U.str(req.body.name, 100);
   if (name === '') return bad(res, 'A stage needs a name.');
   const fold = typeof req.body.fold === 'boolean' ? req.body.fold : null;
-  const { rows } = await query('UPDATE task_stages SET name = COALESCE($2, name), fold = COALESCE($3, fold) WHERE id = $1 RETURNING *', [id, name, fold]);
+  const rating = typeof req.body.rating_request === 'boolean' ? req.body.rating_request : null;
+  const { rows } = await query('UPDATE task_stages SET name = COALESCE($2, name), fold = COALESCE($3, fold), rating_request = COALESCE($4, rating_request) WHERE id = $1 RETURNING *', [id, name, fold, rating]);
   if (!rows[0]) return bad(res, 'Stage not found.', 404);
   res.json({ ok: true, stage: rows[0] });
 });

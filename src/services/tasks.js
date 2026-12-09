@@ -18,7 +18,10 @@ SELECT t.id, t.name, t.project_id, p.name AS project_name, t.stage_id, s.name AS
   EXISTS (SELECT 1 FROM task_dependencies d JOIN tasks b ON b.id = d.depends_on_id
      WHERE d.task_id = t.id AND b.state NOT IN ('done', 'cancelled')) AS blocked,
   (SELECT min(a.due_date) FROM activities a WHERE a.task_id = t.id AND a.done_at IS NULL) AS next_activity,
-  (SELECT count(*) FROM activities a WHERE a.task_id = t.id AND a.done_at IS NULL) AS activity_count
+  (SELECT count(*) FROM activities a WHERE a.task_id = t.id AND a.done_at IS NULL) AS activity_count,
+  (SELECT COALESCE(sum(ts.hours), 0) FROM timesheets ts WHERE ts.task_id = t.id) AS spent_hours,
+  (SELECT r.rating FROM ratings r WHERE r.task_id = t.id AND r.rating IS NOT NULL ORDER BY r.rated_at DESC LIMIT 1) AS last_rating,
+  p.allow_timesheets
 FROM tasks t
 JOIN projects p ON p.id = t.project_id
 LEFT JOIN task_stages s ON s.id = t.stage_id
@@ -116,6 +119,17 @@ function groupRows(rows, by) {
   return groups;
 }
 
+// Task events (created, stage, state, tag) for automation rules and ratings.
+// A listener gets (db, taskId, event, ctx); ctx.depth stops rules triggering
+// each other in a loop.
+const listeners = [];
+function on(fn) { listeners.push(fn); }
+async function emit(db, taskId, event, ctx = {}) {
+  const c = { depth: 0, ...ctx };
+  if (c.depth > 3) return;
+  for (const fn of listeners) await fn(db, taskId, event, c);
+}
+
 async function track(db, taskId, authorId, changes) {
   const list = changes.filter((c) => String(c.old ?? '') !== String(c.new ?? ''));
   if (!list.length) return;
@@ -134,7 +148,7 @@ async function follow(db, taskId, userIds) {
 
 // Change a task's state; keeps closed_at in step and spawns the next
 // occurrence of a recurring task when it is marked done.
-async function setState(db, taskId, state, userId) {
+async function setState(db, taskId, state, userId, ctx = {}) {
   const { rows } = await db.query('SELECT * FROM tasks WHERE id = $1 FOR UPDATE', [taskId]);
   const t = rows[0];
   if (!t || t.state === state) return t;
@@ -142,6 +156,7 @@ async function setState(db, taskId, state, userId) {
     closed_at = CASE WHEN $2 IN ('done', 'cancelled') THEN COALESCE(closed_at, now()) ELSE NULL END WHERE id = $1`, [taskId, state]);
   await track(db, taskId, userId, [{ field: 'Status', old: U.STATES[t.state].label, new: U.STATES[state].label }]);
   if (state === 'done') await spawnNext(db, { ...t, state }, userId);
+  await emit(db, taskId, { type: 'state', value: state }, { userId, ...ctx });
   return { ...t, state };
 }
 
@@ -170,6 +185,17 @@ async function spawnNext(db, t, userId) {
   return n.id;
 }
 
+// Move a task to a stage, track it and fire the stage event.
+async function setStage(db, taskId, stageId, userId, ctx = {}) {
+  const { rows: [t] } = await db.query('SELECT t.stage_id, s.name FROM tasks t LEFT JOIN task_stages s ON s.id = t.stage_id WHERE t.id = $1', [taskId]);
+  const { rows: [stage] } = await db.query('SELECT * FROM task_stages WHERE id = $1', [stageId]);
+  if (!t || !stage || t.stage_id === stage.id) return false;
+  await db.query('UPDATE tasks SET stage_id = $2, updated_at = now() WHERE id = $1', [taskId, stage.id]);
+  await track(db, taskId, userId, [{ field: 'Stage', old: t.name || '', new: stage.name }]);
+  await emit(db, taskId, { type: 'stage', value: stage.name, stageId: stage.id }, { userId, ...ctx });
+  return true;
+}
+
 // Would making `taskId` depend on `dependsOn` create a cycle?
 async function wouldCycle(db, taskId, dependsOn) {
   const { rows } = await db.query(`WITH RECURSIVE chain(id) AS (
@@ -179,4 +205,6 @@ async function wouldCycle(db, taskId, dependsOn) {
   return rows.length > 0 || taskId === dependsOn;
 }
 
-module.exports = { CLOSED, FILTERS, GROUPS, findTasks, getTask, groupRows, track, note, follow, setState, spawnNext, wouldCycle, decorate };
+module.exports = {
+  CLOSED, FILTERS, GROUPS, findTasks, getTask, groupRows, track, note, follow, setState, setStage, spawnNext, wouldCycle, decorate, on, emit,
+};

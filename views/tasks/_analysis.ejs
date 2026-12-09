@@ -1,5 +1,5 @@
 <%
-  const fmt = function (v) { return pivot.measure === 'hours' ? fmtHours(v || 0) : String(v || 0); };
+  const fmt = function (v) { return pivot.measure !== 'count' ? fmtHours(v || 0) : String(v || 0); };
   const max = Math.max(1, ...pivot.rows.map(function (r) { return r.total; }));
   const colChoices = Object.entries(GROUPS).filter(function ([k]) { return k !== group && (project ? k !== 'project' : k !== 'stage'); });
 %>
@@ -7,6 +7,7 @@
   <div class="seg">
     <a class="<%= pivot.measure === 'count' ? 'on' : '' %>" href="<%= url(base, query, { measure: null }) %>">Count</a>
     <a class="<%= pivot.measure === 'hours' ? 'on' : '' %>" href="<%= url(base, query, { measure: 'hours' }) %>">Allocated hours</a>
+    <% if (settings.feat_timesheets) { %><a class="<%= pivot.measure === 'spent' ? 'on' : '' %>" href="<%= url(base, query, { measure: 'spent' }) %>">Spent hours</a><% } %>
   </div>
   <span class="muted small">Rows: <strong><%= GROUPS[group] %></strong> (change it under Group by) · Columns:</span>
   <form method="get" action="<%= base %>" class="inline">
@@ -21,7 +22,7 @@
 <% } else { %>
 <div class="analysis">
   <div class="card pad chart">
-    <h3><%= pivot.measure === 'hours' ? 'Allocated hours' : 'Tasks' %> by <%= GROUPS[group].toLowerCase() %></h3>
+    <h3><%= { hours: 'Allocated hours', spent: 'Spent hours', count: 'Tasks' }[pivot.measure] %> by <%= GROUPS[group].toLowerCase() %></h3>
     <% pivot.rows.forEach(function (r) { %>
       <div class="bar-row">
         <span class="bar-label ellipsis" title="<%= r.label %>"><%= r.label %></span>

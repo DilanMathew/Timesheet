@@ -6,6 +6,8 @@
   <nav class="tabs">
     <a class="<%= active === 'tasks' ? 'on' : '' %>" href="/projects/<%= project.id %>/tasks"><%= project.task_label %></a>
     <a class="<%= active === 'updates' ? 'on' : '' %>" href="/projects/<%= project.id %>/updates">Updates<%= settings.feat_milestones ? ' & milestones' : '' %></a>
+    <% if (settings.feat_ratings && project.ratings_enabled) { %><a class="<%= active === 'ratings' ? 'on' : '' %>" href="/projects/<%= project.id %>/ratings">Ratings</a><% } %>
+    <% if (settings.feat_timesheets && project.allow_timesheets) { %><a href="/timesheets/list?period=all&project=<%= project.id %>&group=task">Timesheets</a><% } %>
     <a href="/projects/<%= project.id %>/edit">Settings</a>
   </nav>
 </div>

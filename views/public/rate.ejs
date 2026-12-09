@@ -1,0 +1,25 @@
+<%- include('../partials/header', { mainClass: 'bare' }) %>
+<section class="auth">
+  <div class="auth-card wide-card">
+    <div class="auth-brand"><span class="brand-mark"><%- icon('check') %></span><%= settings.app_name %></div>
+    <% if (thanks) { %>
+      <h1>Thank you for your feedback!</h1>
+      <p class="big-face"><%= FACES[pre].emoji %></p>
+      <p class="muted">You can change your answer with the same link at any time.</p>
+    <% } else { %>
+      <h1>How satisfied are you?</h1>
+      <p class="muted">With “<strong><%= r.task_name %></strong>” (<%= r.project_name %>)</p>
+      <form method="post" class="stack">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <div class="faces">
+          <% [5, 3, 1].forEach(function (v) { %>
+            <label class="face-opt <%= FACES[v].cls %>"><input type="radio" name="rating" value="<%= v %>" <%= pre === v ? 'checked' : '' %> required><span class="face"><%= FACES[v].emoji %></span><span><%= FACES[v].label %></span></label>
+          <% }) %>
+        </div>
+        <label>Anything you’d like to tell us? (optional)<textarea name="feedback" rows="4"><%= r.feedback || '' %></textarea></label>
+        <button class="btn primary wide">Send my rating</button>
+      </form>
+    <% } %>
+  </div>
+</section>
+<%- include('../partials/footer') %>

@@ -55,6 +55,12 @@
         <% } %>
       </ul>
       <% if (project.allocated_hours) { %><p class="muted small">Allocated: <%= fmtHours(project.allocated_hours) %> h for the project, <%= fmtHours(project.task_hours) %> h planned on tasks.</p><% } %>
+      <% if (settings.feat_timesheets && project.allow_timesheets) { const pc = project.allocated_hours ? Math.round(project.spent_hours / project.allocated_hours * 100) : 0; %>
+        <h3 class="mt">Time spent</h3>
+        <p><strong><%= fmtHours(project.spent_hours) %> h</strong><% if (project.allocated_hours) { %> <span class="muted">of <%= fmtHours(project.allocated_hours) %> h (<%= pc %>%)</span><% } %></p>
+        <% if (project.allocated_hours) { %><div class="progress <%= pc > 100 ? 'over' : '' %>"><span style="width:<%= Math.min(100, pc) %>%"></span></div><% } %>
+        <p class="small"><a href="/timesheets/list?period=all&project=<%= project.id %>&group=user">See the timesheets</a></p>
+      <% } %>
     </section>
 
     <% if (settings.feat_milestones) { %>
@@ -83,6 +89,22 @@
       </form>
     </section>
     <% } %>
+
+    <section class="card pad" id="intake">
+      <h3>Receive requests as tasks</h3>
+      <p class="muted small"><strong>Web form.</strong> Customers fill in a short form; each request becomes a task in the first stage.</p>
+      <% if (formUrl) { %>
+        <div class="copy"><input readonly value="<%= formUrl %>" data-copy><button class="btn sm" type="button" data-copy-btn>Copy</button></div>
+        <p><a href="<%= formUrl %>" target="_blank" rel="noopener">Open the form</a></p>
+        <form method="post" action="/projects/<%= project.id %>/webform"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="revoke" value="1">
+          <button class="linklike danger">Turn off the form</button></form>
+      <% } else { %>
+        <form method="post" action="/projects/<%= project.id %>/webform"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn"><%- icon('note') %> Create a web form</button></form>
+      <% } %>
+      <p class="muted small mt"><strong>Email.</strong>
+      <% if (emailAddress) { %>Emails to <strong><%= emailAddress %></strong> become tasks. Replies with “[#task number]” in the subject are added to that task.
+      <% } else { %>Give the project an email alias in its <a href="/projects/<%= project.id %>/edit">settings</a> to turn incoming emails into tasks.<% } %></p>
+    </section>
 
     <section class="card pad" id="share">
       <h3>Share with your customer</h3>

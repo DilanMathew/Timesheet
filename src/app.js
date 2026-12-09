@@ -15,6 +15,7 @@ function createApp() {
   app.set('query parser', 'extended');
   Object.assign(app.locals, helpers);
   const { FILTERS, GROUPS } = require('./services/tasks');
+  require('./services/automation'); // registers task-event listeners (also loads ratings)
   Object.assign(app.locals, { FILTERS, GROUPS });
 
   app.use(helmet({
@@ -48,7 +49,7 @@ function createApp() {
 
   // First run: no users yet, so send everyone to the setup page.
   app.use(wrap(async (req, res, next) => {
-    if (req.path === '/setup' || req.path.startsWith('/share/')) return next();
+    if (req.path === '/setup' || /^\/(share|f|rate|inbound)\//.test(req.path)) return next();
     const { rows } = await query('SELECT EXISTS (SELECT 1 FROM users) AS any');
     if (!rows[0].any) return res.redirect('/setup');
     next();
@@ -57,20 +58,25 @@ function createApp() {
   // Count of the signed-in user's open activities for the top bar.
   app.use(wrap(async (req, res, next) => {
     res.locals.activityCount = 0;
+    res.locals.timer = null;
     if (req.user && req.method === 'GET') {
       const { rows } = await query('SELECT count(*) AS n FROM activities WHERE user_id = $1 AND done_at IS NULL', [req.user.id]);
       res.locals.activityCount = rows[0].n;
+      const { rows: [tm] } = await query(`SELECT tm.*, t.name AS task_name FROM timers tm JOIN tasks t ON t.id = tm.task_id WHERE tm.user_id = $1`, [req.user.id]);
+      res.locals.timer = tm || null;
     }
     next();
   }));
 
   app.use(require('./routes/auth'));
   app.use(require('./routes/share'));
+  app.use(require('./routes/public'));
   app.get('/', (req, res) => res.redirect(req.user ? '/projects' : '/login'));
   app.use(requireLogin);
   app.use(require('./routes/projects'));
   app.use(require('./routes/tasks'));
   app.use(require('./routes/activities'));
+  app.use(require('./routes/timesheets'));
   app.use('/api', require('./routes/api'));
   app.use('/config', require('./routes/config'));
 

@@ -16,7 +16,10 @@
     <% if (t.milestone_name && settings.feat_milestones) { %><span title="Milestone"><%- icon('flag', 'xs') %> <%= t.milestone_name %></span><% } %>
     <% if (t.sub_total) { %><span title="Sub-tasks done"><%- icon('subtask', 'xs') %> <%= t.sub_closed %>/<%= t.sub_total %></span><% } %>
     <% if (ck.total) { %><span title="Checklist"><%- icon('todo', 'xs') %> <%= ck.done %>/<%= ck.total %></span><% } %>
-    <% if (t.allocated_hours) { %><span title="Allocated time"><%- icon('clock', 'xs') %> <%= fmtHours(t.allocated_hours) %></span><% } %>
+    <% if (settings.feat_timesheets && t.allow_timesheets && (t.spent_hours || t.allocated_hours)) { %>
+      <span class="<%= t.allocated_hours && t.spent_hours > t.allocated_hours ? 'late' : '' %>" title="Spent / allocated"><%- icon('clock', 'xs') %> <%= fmtHours(t.spent_hours) %><%= t.allocated_hours ? ` / ${fmtHours(t.allocated_hours)}` : '' %></span>
+    <% } else if (t.allocated_hours) { %><span title="Allocated time"><%- icon('clock', 'xs') %> <%= fmtHours(t.allocated_hours) %></span><% } %>
+    <% if (t.last_rating && settings.feat_ratings) { %><span title="Customer rating"><%= { 5: '😊', 3: '😐', 1: '😞' }[t.last_rating] %></span><% } %>
   </div>
   <div class="tcard-foot">
     <a class="act <%= act || 'none' %>" href="/tasks/<%= t.id %>#chatter" title="<%= t.activity_count ? `${t.activity_count} activit${t.activity_count === 1 ? 'y' : 'ies'}, next ${fmtDate(t.next_activity)}` : 'Schedule an activity' %>"><%- icon('clock') %></a>

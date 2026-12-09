@@ -418,6 +418,50 @@
     try { await navigator.clipboard.writeText(input.value); b.textContent = 'Copied'; } catch (e) { document.execCommand('copy'); }
   }));
 
+  // ---- Running timer clocks ----
+  const clocks = $$('[data-elapsed]');
+  if (clocks.length) {
+    const tick = () => clocks.forEach((c) => {
+      const s = Math.max(0, Math.floor((Date.now() - Number(c.dataset.elapsed)) / 1000));
+      const p = (x) => String(x).padStart(2, '0');
+      c.textContent = `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`;
+    });
+    tick();
+    setInterval(tick, 1000);
+  }
+
+  // ---- Stage: ask for a rating ----
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-rating-stage]');
+    if (!b) return;
+    try {
+      await api(`/api/stages/${b.dataset.ratingStage}`, { rating_request: !b.dataset.on });
+      location.reload();
+    } catch (err) { fail(err); }
+  });
+
+  // ---- Show fields depending on a select (automation rules) ----
+  $$('[data-rule-form]').forEach((form) => {
+    const sync = () => {
+      const vals = {};
+      $$('[data-switch]', form).forEach((s) => { vals[s.dataset.switch] = s.value; });
+      $$('[data-when]', form).forEach((el) => {
+        el.hidden = !el.dataset.when.split(' ').some((cond) => { const [k, v] = cond.split('='); return vals[k] === v; });
+      });
+    };
+    form.addEventListener('change', sync);
+    sync();
+  });
+
+  // ---- Select all for validation ----
+  const all = $('[data-check-all]');
+  if (all) {
+    all.addEventListener('change', () => $$('input[name=ids], [data-check-group]').forEach((c) => { c.checked = all.checked; }));
+    $$('[data-check-group]').forEach((g) => g.addEventListener('change', () => {
+      $$('input[name=ids]', g.closest('table')).forEach((c) => { c.checked = g.checked; });
+    }));
+  }
+
   // ---- Picker: multi-select with chips, search and "create" ----
   $$('select[multiple][data-picker]').forEach((sel) => {
     sel.hidden = true;

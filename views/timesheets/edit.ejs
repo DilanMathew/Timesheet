@@ -1,0 +1,20 @@
+<%- include('../partials/header') %>
+<div class="control"><div class="control-left"><div class="crumbs"><a href="<%= back %>">Timesheets</a><span>/</span><h1>Edit time</h1></div></div></div>
+<form method="post" action="/timesheets/<%= e.id %>" class="sheet narrow-sheet stack">
+  <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="<%= back %>">
+  <p class="muted"><%= e.user_name %> · <%= e.project_name %><%= e.validated ? ' · validated' : '' %></p>
+  <div class="fields two">
+    <label>Date<input type="date" name="date" value="<%= e.date %>" required></label>
+    <label>Hours<input name="hours" value="<%= fmtHours(e.hours) %>" required inputmode="decimal"></label>
+    <label>Task<select name="task_id"><option value="">(no task)</option>
+      <% tasks.forEach(function (t) { %><option value="<%= t.id %>" <%= t.id === e.task_id ? 'selected' : '' %>><%= t.name %></option><% }) %></select></label>
+    <label>Description<input name="description" value="<%= e.description || '' %>"></label>
+  </div>
+  <div class="actions">
+    <button class="btn primary">Save</button><a class="btn" href="<%= back %>">Cancel</a>
+    <span class="grow"></span>
+    <button class="btn danger-btn" form="del">Delete</button>
+  </div>
+</form>
+<form id="del" method="post" action="/timesheets/<%= e.id %>/delete" data-confirm="Delete this entry?"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="<%= back %>"></form>
+<%- include('../partials/footer') %>

@@ -1,0 +1,78 @@
+<%- include('../partials/header') %>
+<%
+  const end = days[6];
+  const isMe = who.id === user.id;
+  const extra = rows.filter(function (r) { return !r.total; }).map(function (r) { return r.key; });
+  const wk = function (d) { return `/timesheets?week=${d}${isMe ? '' : `&user=${who.id}`}`; };
+%>
+<div class="control">
+  <div class="control-left">
+    <div class="crumbs"><h1><%= isMe ? 'My Timesheets' : `Timesheets of ${who.name}` %></h1></div>
+  </div>
+  <div class="cal-head inline-head">
+    <a class="btn sm" href="<%= wk(addDays(start, -7)) %>" title="Previous week"><%- icon('back') %></a>
+    <a class="btn sm" href="<%= wk(weekStart(today())) %>">This week</a>
+    <a class="btn sm" href="<%= wk(addDays(start, 7)) %>" title="Next week"><%- icon('arrow') %></a>
+    <strong><%= fmtDate(start, { day: 'numeric', month: 'short' }) %> – <%= fmtDate(end) %></strong>
+  </div>
+  <div class="control-right">
+    <% if (users.length) { %>
+      <form method="get" action="/timesheets" class="inline"><input type="hidden" name="week" value="<%= start %>">
+        <select name="user" data-autosubmit><% users.forEach(function (u) { %><option value="<%= u.id %>" <%= u.id === who.id ? 'selected' : '' %>><%= u.name %></option><% }) %></select></form>
+    <% } %>
+    <a class="btn" href="/timesheets/list?period=custom&from=<%= start %>&to=<%= end %><%= isMe ? '&mine=1' : `&user=${who.id}` %>&group=date"><%- icon('list') %> Details</a>
+  </div>
+</div>
+
+<form method="post" action="/timesheets/grid" class="card ts-grid-card">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <input type="hidden" name="week" value="<%= start %>">
+  <% if (!isMe) { %><input type="hidden" name="user" value="<%= who.id %>"><% } %>
+  <% extra.forEach(function (x) { %><input type="hidden" name="extra" value="<%= x %>"><% }) %>
+  <div class="table-wrap">
+  <table class="grid ts-grid">
+    <thead><tr>
+      <th>Project / task</th>
+      <% days.forEach(function (d) { const wd = new Date(d + 'T00:00:00Z').getUTCDay(); %>
+        <th class="num day <%= d === today() ? 'today' : '' %> <%= wd === 0 || wd === 6 ? 'we' : '' %>"><%= fmtDate(d, { weekday: 'short' }) %><br><span class="muted"><%= fmtDate(d, { day: 'numeric', month: 'short' }) %></span></th>
+      <% }) %>
+      <th class="num">Total</th>
+    </tr></thead>
+    <tbody>
+    <% if (!rows.length) { %>
+      <tr><td colspan="9" class="muted center">No time this week yet. Add a line below<%= lastWeek ? ', or copy last week’s lines' : '' %>.</td></tr>
+    <% } %>
+    <% rows.forEach(function (r) { %>
+      <tr>
+        <td class="ts-name"><a href="/projects/<%= r.project_id %>/tasks"><%= r.project_name %></a><% if (r.task_id) { %><div><a class="muted small" href="/tasks/<%= r.task_id %>?tab=timesheets"><%= r.task_name %></a></div><% } %></td>
+        <% days.forEach(function (d) { const v = r.cells[d] || 0; const locked = r.locked[d] && user.role !== 'admin'; %>
+          <td class="num cell <%= d === today() ? 'today' : '' %>">
+            <input name="h|<%= r.project_id %>|<%= r.task_id || 0 %>|<%= d %>" value="<%= v ? fmtHours(v) : '' %>" placeholder="00:00" inputmode="decimal" class="hcell" <%= locked ? 'readonly title="Validated"' : '' %>>
+          </td>
+        <% }) %>
+        <td class="num strong"><%= fmtHours(r.total) %></td>
+      </tr>
+    <% }) %>
+    </tbody>
+    <tfoot>
+      <tr><th>Total</th>
+        <% days.forEach(function (d) { %><td class="num strong <%= dayTotals[d] > 24 ? 'late' : '' %>"><%= fmtHours(dayTotals[d]) %></td><% }) %>
+        <td class="num strong"><%= fmtHours(weekTotal) %></td></tr>
+    </tfoot>
+  </table>
+  </div>
+  <div class="ts-actions">
+    <select name="add_line" data-autosubmit>
+      <option value="">+ Add a line…</option>
+      <% let lastP = null; choices.forEach(function (c) {
+        if (c.project_id !== lastP) { if (lastP !== null) { %></optgroup><% } lastP = c.project_id; %><optgroup label="<%= c.project_name %>"><option value="<%= c.project_id %>|0"><%= c.project_name %> (no task)</option><% }
+        if (c.task_id) { %><option value="<%= c.project_id %>|<%= c.task_id %>"><%= c.task_name %></option><% }
+      }); if (lastP !== null) { %></optgroup><% } %>
+    </select>
+    <% if (lastWeek) { %><button class="btn" name="copy_last" value="1">Copy last week’s lines</button><% } %>
+    <span class="grow"></span>
+    <span class="muted small">Type 1:30 or 1.5. This week: <strong><%= fmtHours(weekTotal) %></strong> of about <%= fmtHours(weekTarget) %> h.</span>
+    <button class="btn primary">Save</button>
+  </div>
+</form>
+<%- include('../partials/footer') %>

@@ -205,3 +205,72 @@ CREATE INDEX IF NOT EXISTS messages_project ON messages (project_id, created_at)
 INSERT INTO project_stages (name, sequence, fold)
 SELECT * FROM (VALUES ('To Do', 1, FALSE), ('In Progress', 2, FALSE), ('Done', 3, FALSE), ('Cancelled', 4, TRUE)) v(name, sequence, fold)
 WHERE NOT EXISTS (SELECT 1 FROM project_stages);
+
+-- ---------- Stage 2: timesheets, automation, email and web forms, ratings ----------
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS feat_timesheets BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS feat_ratings BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS feat_leaderboard BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS timer_rounding INT NOT NULL DEFAULT 15;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS timer_minimum INT NOT NULL DEFAULT 15;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS email_domain TEXT;
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS hours_target NUMERIC(6, 2) NOT NULL DEFAULT 160;
+
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS allow_timesheets BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS ratings_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS email_alias TEXT UNIQUE;
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS form_token TEXT UNIQUE;
+
+ALTER TABLE task_stages ADD COLUMN IF NOT EXISTS rating_request BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS author_email TEXT;
+
+CREATE TABLE IF NOT EXISTS timesheets (
+  id           SERIAL PRIMARY KEY,
+  user_id      INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  project_id   INT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  task_id      INT REFERENCES tasks(id) ON DELETE SET NULL,
+  date         DATE NOT NULL,
+  hours        NUMERIC(8, 2) NOT NULL CHECK (hours >= 0 AND hours <= 24),
+  description  TEXT,
+  validated    BOOLEAN NOT NULL DEFAULT FALSE,
+  validated_by INT REFERENCES users(id) ON DELETE SET NULL,
+  validated_at TIMESTAMPTZ,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS timesheets_user_date ON timesheets (user_id, date);
+CREATE INDEX IF NOT EXISTS timesheets_task ON timesheets (task_id);
+CREATE INDEX IF NOT EXISTS timesheets_project ON timesheets (project_id, date);
+
+-- One running timer per person.
+CREATE TABLE IF NOT EXISTS timers (
+  user_id     INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  task_id     INT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  started_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  description TEXT
+);
+
+CREATE TABLE IF NOT EXISTS automations (
+  id            SERIAL PRIMARY KEY,
+  name          TEXT NOT NULL,
+  active        BOOLEAN NOT NULL DEFAULT TRUE,
+  project_id    INT REFERENCES projects(id) ON DELETE CASCADE,
+  trigger       TEXT NOT NULL CHECK (trigger IN ('created', 'stage', 'state', 'tag')),
+  trigger_value TEXT,
+  action        TEXT NOT NULL,
+  params        JSONB NOT NULL DEFAULT '{}',
+  runs          INT NOT NULL DEFAULT 0,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS ratings (
+  id           SERIAL PRIMARY KEY,
+  task_id      INT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  partner_id   INT REFERENCES partners(id) ON DELETE SET NULL,
+  token        TEXT NOT NULL UNIQUE,
+  rating       INT CHECK (rating IN (1, 3, 5)),
+  feedback     TEXT,
+  requested_by INT REFERENCES users(id) ON DELETE SET NULL,
+  requested_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  rated_at     TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS ratings_task ON ratings (task_id);

@@ -3,7 +3,7 @@
 <form method="post" action="/config/settings" class="sheet narrow-sheet">
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <h3>General</h3>
-  <label>App name<input name="app_name" value="<%= settings.app_name %>" maxlength="60"><small class="muted">Shown in the top bar, the browser tab and on customer share links.</small></label>
+  <label>App name<input name="app_name" value="<%= settings.app_name %>" maxlength="60"><small class="muted">Shown in the top bar, the browser tab, customer links and emails.</small></label>
   <h3 class="mt">Tasks</h3>
   <div class="settings-grid">
     <% [
@@ -11,10 +11,29 @@
       ['feat_milestones', 'Milestones', 'Mark key moments in a project and link tasks to them.'],
       ['feat_dependencies', 'Task dependencies', 'Let a task wait on other tasks. It shows as Waiting until they are closed.'],
       ['feat_recurring', 'Recurring tasks', 'Repeat a task every few days, weeks, months or years.'],
+      ['feat_ratings', 'Customer ratings', 'Ask customers how satisfied they are when a task reaches a chosen stage.'],
     ].forEach(function ([k, label, help]) { %>
       <label class="setting"><input type="checkbox" name="<%= k %>" <%= settings[k] ? 'checked' : '' %>>
         <span><strong><%= label %></strong><small class="muted"><%= help %></small></span></label>
     <% }) %>
+  </div>
+  <h3 class="mt">Timesheets</h3>
+  <div class="settings-grid">
+    <label class="setting"><input type="checkbox" name="feat_timesheets" <%= settings.feat_timesheets ? 'checked' : '' %>>
+      <span><strong>Timesheets</strong><small class="muted">Log time on tasks with a weekly grid or a timer, and validate it.</small></span></label>
+    <label class="setting"><input type="checkbox" name="feat_leaderboard" <%= settings.feat_leaderboard ? 'checked' : '' %>>
+      <span><strong>Leaderboard</strong><small class="muted">Rank people by time logged against their monthly target.</small></span></label>
+  </div>
+  <div class="fields two mt">
+    <label>Round timer time up to (minutes)<input type="number" name="timer_rounding" min="1" max="240" value="<%= settings.timer_rounding %>"><small class="muted">15 turns 7 minutes into 00:15.</small></label>
+    <label>Shortest timer entry (minutes)<input type="number" name="timer_minimum" min="0" max="240" value="<%= settings.timer_minimum %>"></label>
+  </div>
+  <h3 class="mt">Email</h3>
+  <label>Domain for project email aliases<input name="email_domain" value="<%= settings.email_domain || '' %>" placeholder="e.g. tasks.yourcompany.com"><small class="muted">Shown next to each project’s alias, such as support@tasks.yourcompany.com.</small></label>
+  <div class="note-box mt">
+    <p><strong>Incoming email:</strong> <%= inboundToken ? 'ready.' : 'not set up yet.' %> Point your email provider’s inbound webhook (for example Postmark or Mailgun) at
+      <code><%= inboundUrl %></code>, using the <code>INBOUND_EMAIL_TOKEN</code> value set on the server.</p>
+    <p><strong>Outgoing email:</strong> <%= smtp ? 'ready. Rating requests are emailed to customers.' : 'not set up. Rating requests give you a link to send yourself. Set SMTP_URL on the server to email them.' %></p>
   </div>
   <div class="actions"><button class="btn primary">Save</button></div>
 </form>

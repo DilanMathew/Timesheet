@@ -1,0 +1,45 @@
+<%- include('../partials/header') %>
+<div class="control">
+  <div class="control-left"><div class="crumbs"><h1>Leaderboard</h1></div></div>
+  <div class="cal-head inline-head">
+    <a class="btn sm" href="/timesheets/leaderboard?month=<%= prev %>"><%- icon('back') %></a>
+    <a class="btn sm" href="/timesheets/leaderboard">This month</a>
+    <a class="btn sm" href="/timesheets/leaderboard?month=<%= next %>"><%- icon('arrow') %></a>
+    <strong><%= fmtDate(from, { month: 'long', year: 'numeric' }) %></strong>
+  </div>
+</div>
+<% const podium = rows.filter(function (r) { return r.hours > 0; }).slice(0, 3); %>
+<% if (podium.length) { %>
+<div class="podium">
+  <% [1, 0, 2].forEach(function (i) { const r = podium[i]; if (!r) return; %>
+    <div class="pod pod-<%= i + 1 %>">
+      <div class="medal"><%= ['🥇', '🥈', '🥉'][i] %></div>
+      <%- avatar(r) %>
+      <strong><%= r.name %></strong>
+      <span class="big"><%= r.pct %>%</span>
+      <span class="muted small"><%= fmtHours(r.hours) %> of <%= fmtHours(r.hours_target) %> h</span>
+    </div>
+  <% }) %>
+</div>
+<% } %>
+<% if (me) { %><p class="muted center">You are <strong>#<%= me.rank %></strong> this month with <strong><%= fmtHours(me.hours) %> h</strong> (<%= me.pct %>% of your <%= fmtHours(me.hours_target) %> h target).</p><% } %>
+<div class="card table-wrap">
+  <table class="grid">
+    <thead><tr><th class="w1">#</th><th>Employee</th><th class="num">Logged</th><th class="num">Validated</th><th class="num">Target</th><th style="width:35%">Progress</th><th class="num">Days</th></tr></thead>
+    <tbody>
+    <% rows.forEach(function (r) { %>
+      <tr class="<%= r.id === user.id ? 'selected' : '' %>">
+        <td class="strong"><%= r.rank %></td>
+        <td><%- avatar(r, 'sm') %> <%= r.name %></td>
+        <td class="num"><%= fmtHours(r.hours) %></td>
+        <td class="num"><%= fmtHours(r.validated) %></td>
+        <td class="num"><%= fmtHours(r.hours_target) %></td>
+        <td><div class="progress <%= r.pct >= 100 ? 'full' : '' %>"><span style="width:<%= Math.min(100, r.pct) %>%"></span></div><span class="muted small"><%= r.pct %>%</span></td>
+        <td class="num"><%= r.days %></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+</div>
+<p class="muted small">Ranked by time logged against each person’s monthly target. Administrators set targets under Configuration › Users.</p>
+<%- include('../partials/footer') %>

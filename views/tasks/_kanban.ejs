@@ -14,7 +14,7 @@
       <% if (s.fold) { %>
         <button class="fold-btn" data-unfold="<%= s.id %>" title="Unfold"><span class="vname"><%= s.name %></span><span class="count"><%= col.tasks.length %></span></button>
       <% } else { %>
-        <h3 data-rename="<%= drag && s.id ? s.id : '' %>"><%= s.name %></h3>
+        <h3 data-rename="<%= drag && s.id ? s.id : '' %>"><%= s.name %></h3><% if (s.rating_request && settings.feat_ratings) { %><span title="Customers are asked for a rating when a task reaches this stage">😊</span><% } %>
         <span class="count" title="<%= fmtHours(hours) %> allocated"><%= col.tasks.length %></span>
         <% if (drag && s.id) { %>
           <button class="icon-btn" data-quick="<%= s.id %>" title="Quick add"><%- icon('plus') %></button>
@@ -23,6 +23,7 @@
             <div class="menu-pop">
               <button class="linklike" data-fold="<%= s.id %>">Fold</button>
               <button class="linklike" data-rename-btn="<%= s.id %>">Rename</button>
+              <% if (settings.feat_ratings) { %><button class="linklike" data-rating-stage="<%= s.id %>" data-on="<%= s.rating_request ? '1' : '' %>"><%= s.rating_request ? '✓ ' : '' %>Ask for a rating in this stage</button><% } %>
               <button class="linklike danger" data-del-stage="<%= s.id %>">Delete</button>
             </div>
           </details>

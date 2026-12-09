@@ -4,7 +4,7 @@ const { query } = require('./db');
 async function loadUser(req, res, next) {
   req.user = null;
   if (req.session.userId) {
-    const { rows } = await query('SELECT id, name, email, role, color FROM users WHERE id = $1 AND active', [req.session.userId]);
+    const { rows } = await query('SELECT id, name, email, role, color, hours_target FROM users WHERE id = $1 AND active', [req.session.userId]);
     if (rows[0]) req.user = rows[0];
     else delete req.session.userId;
   }
@@ -30,7 +30,8 @@ function flash(req, res, next) {
 function csrf(req, res, next) {
   if (!req.session.csrf) req.session.csrf = crypto.randomBytes(24).toString('hex');
   res.locals.csrf = req.session.csrf;
-  if (req.method !== 'GET' && req.method !== 'HEAD') {
+  // Inbound email webhooks authenticate with their own token instead.
+  if (req.method !== 'GET' && req.method !== 'HEAD' && !req.path.startsWith('/inbound/')) {
     const sent = (req.body && req.body._csrf) || req.get('x-csrf-token');
     const ok = typeof sent === 'string' && sent.length === req.session.csrf.length
       && crypto.timingSafeEqual(Buffer.from(sent), Buffer.from(req.session.csrf));

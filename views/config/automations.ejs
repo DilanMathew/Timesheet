@@ -1,0 +1,54 @@
+<%- include('../partials/header') %>
+<% const e = edit || { trigger: 'stage', action: 'set_state', params: {}, active: true }; const p = e.params || {}; %>
+<div class="control"><div class="control-left"><div class="crumbs"><a href="/config/settings">Configuration</a><span>/</span><h1>Automation rules</h1></div></div></div>
+<div class="split">
+  <div class="split-main">
+    <% if (!rows.length) { %>
+      <div class="card empty small"><p>No rules yet. Rules do routine work for you, for example “when a task moves to <em>Done</em>, set its status to Done”, or “when a task is tagged <em>Urgent</em>, star it and schedule a call”.</p></div>
+    <% } %>
+    <% rows.forEach(function (r) { %>
+      <article class="card pad rule <%= r.active ? '' : 'off' %>">
+        <div class="rule-head">
+          <strong><%= r.name %></strong>
+          <span class="pill <%= r.active ? 'ok' : '' %>"><%= r.active ? 'On' : 'Off' %></span>
+          <span class="muted small"><%= r.project_name || 'All projects' %> · ran <%= r.runs %> time<%= r.runs === 1 ? '' : 's' %></span>
+          <span class="grow"></span>
+          <a class="btn sm" href="/config/automations?edit=<%= r.id %>">Edit</a>
+          <form method="post" action="/config/automations/<%= r.id %>/toggle" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn sm ghost"><%= r.active ? 'Turn off' : 'Turn on' %></button></form>
+          <form method="post" action="/config/automations/<%= r.id %>/delete" class="inline" data-confirm="Delete rule “<%= r.name %>”?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="icon-btn" title="Delete"><%- icon('trash') %></button></form>
+        </div>
+        <p class="muted"><%= describe(r, names) %></p>
+      </article>
+    <% }) %>
+  </div>
+  <aside class="split-side">
+    <form method="post" action="/config/automations" class="card pad stack" data-rule-form>
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <h3><%= edit ? 'Edit rule' : 'New rule' %></h3>
+      <% if (edit) { %><input type="hidden" name="id" value="<%= edit.id %>"><% } %>
+      <label>Name<input name="name" value="<%= e.name || '' %>" required placeholder="e.g. Close tasks moved to Done"></label>
+      <label>Applies to<select name="project_id"><option value="">All projects</option>
+        <% projects.forEach(function (x) { %><option value="<%= x.id %>" <%= e.project_id === x.id ? 'selected' : '' %>><%= x.name %></option><% }) %></select></label>
+      <label>When<select name="trigger" data-switch="trigger">
+        <% for (const [k, l] of Object.entries(TRIGGERS)) { %><option value="<%= k %>" <%= e.trigger === k ? 'selected' : '' %>><%= l %></option><% } %></select></label>
+      <label data-when="trigger=stage">Stage name<input name="trigger_stage" value="<%= e.trigger === 'stage' ? e.trigger_value : '' %>" placeholder="e.g. Done"><small class="muted">Matches a stage with this name in any project.</small></label>
+      <label data-when="trigger=state">Status<select name="trigger_state"><% for (const [k, s] of Object.entries(STATES)) { if (k === 'waiting') continue; %><option value="<%= k %>" <%= e.trigger_value === k ? 'selected' : '' %>><%= s.label %></option><% } %></select></label>
+      <label data-when="trigger=tag">Tag<select name="trigger_tag"><% tags.forEach(function (g) { %><option value="<%= g.id %>" <%= String(e.trigger_value) === String(g.id) ? 'selected' : '' %>><%= g.name %></option><% }) %></select></label>
+      <label>Then<select name="action" data-switch="action">
+        <% for (const [k, l] of Object.entries(ACTIONS)) { %><option value="<%= k %>" <%= e.action === k ? 'selected' : '' %>><%= l %></option><% } %></select></label>
+      <label data-when="action=set_state">Status<select name="p_state"><% for (const [k, s] of Object.entries(STATES)) { if (k === 'waiting') continue; %><option value="<%= k %>" <%= p.state === k ? 'selected' : '' %>><%= s.label %></option><% } %></select></label>
+      <label data-when="action=set_stage">Stage name<input name="p_stage" value="<%= p.stage || '' %>" placeholder="e.g. In Progress"></label>
+      <label data-when="action=assign action=activity">Person<select name="p_user"><option value=""><%= e.action === 'activity' ? 'The first assignee (or the project manager)' : 'Choose…' %></option>
+        <% users.forEach(function (u) { %><option value="<%= u.id %>" <%= Number(p.user_id) === u.id ? 'selected' : '' %>><%= u.name %></option><% }) %></select></label>
+      <label data-when="action=add_tag">Tag<select name="p_tag"><% tags.forEach(function (g) { %><option value="<%= g.id %>" <%= Number(p.tag_id) === g.id ? 'selected' : '' %>><%= g.name %></option><% }) %></select></label>
+      <label data-when="action=activity">Activity<select name="p_type"><% types.forEach(function (t) { %><option value="<%= t.id %>" <%= Number(p.type_id) === t.id ? 'selected' : '' %>><%= t.name %></option><% }) %></select></label>
+      <label data-when="action=activity">Summary<input name="p_summary" value="<%= p.summary || '' %>"></label>
+      <label data-when="action=activity action=deadline">Days from now<input type="number" name="p_days" min="0" max="365" value="<%= p.days ?? 2 %>"></label>
+      <label data-when="action=note">Note<textarea name="p_text" rows="3"><%= p.text || '' %></textarea></label>
+      <p class="muted small" data-when="action=request_rating">Sends the task’s customer a rating link (by email if outgoing email is set up).</p>
+      <label class="check"><input type="checkbox" name="active" value="1" <%= e.active ? 'checked' : '' %> data-off-value> Turned on</label>
+      <div><button class="btn primary">Save rule</button> <% if (edit) { %><a class="btn" href="/config/automations">Cancel</a><% } %></div>
+    </form>
+  </aside>
+</div>
+<%- include('../partials/footer') %>

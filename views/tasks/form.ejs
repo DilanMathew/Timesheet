@@ -3,7 +3,10 @@
   const isNew = !task.id;
   const assigneeIds = (task.assignees || []).map(function (u) { return u.id; });
   const tagIds = (task.tags || []).map(function (g) { return g.id; });
-  const tab = ['subtasks', 'blocked'].includes(query.tab) && !isNew ? query.tab : 'description';
+  const tab = ['subtasks', 'blocked', 'timesheets'].includes(query.tab) && !isNew ? query.tab : 'description';
+  const useTs = settings.feat_timesheets && project && project.allow_timesheets;
+  const myTimer = timer && timer.task_id === task.id;
+  const spent = (timesheets || []).reduce(function (a, e) { return a + e.hours; }, 0);
   const openDeps = (deps || []).filter(function (d) { return !['done', 'cancelled'].includes(d.state); });
   const editDesc = isNew || !task.description;
 %>
@@ -17,10 +20,23 @@
     </div>
     <button class="btn primary" form="taskform">Save</button>
     <a class="btn" href="<%= isNew ? `/projects/${task.project_id}/tasks` : `/tasks/${task.id}` %>">Discard</a>
+    <% if (!isNew && useTs) { %>
+      <% if (myTimer) { %>
+        <form method="post" action="/timer/stop" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="/tasks/<%= task.id %>?tab=timesheets">
+          <button class="btn danger-btn"><%- icon('clock') %> Stop <span data-elapsed="<%= new Date(timer.started_at).getTime() %>">00:00:00</span></button></form>
+      <% } else { %>
+        <form method="post" action="/timer/start" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="task_id" value="<%= task.id %>"><input type="hidden" name="back" value="/tasks/<%= task.id %>">
+          <button class="btn timer-btn" title="<%= timer ? `Stops the timer on “${timer.task_name}” first` : 'Start tracking time on this task' %>"><%- icon('clock') %> Start timer</button></form>
+      <% } %>
+    <% } %>
     <% if (!isNew) { %>
       <details class="menu">
         <summary class="icon-btn" title="Actions"><%- icon('gear') %></summary>
         <div class="menu-pop">
+          <% if (settings.feat_ratings) { %>
+          <form method="post" action="/tasks/<%= task.id %>/rating"><input type="hidden" name="_csrf" value="<%= csrf %>">
+            <button class="linklike">😊 Ask the customer for a rating</button></form>
+          <% } %>
           <a href="/tasks/new?project=<%= task.project_id %>&parent=<%= task.id %>"><%- icon('subtask') %> New sub-task (full form)</a>
           <form method="post" action="/tasks/<%= task.id %>/delete" data-confirm="Delete “<%= task.name %>”<%= task.sub_total ? ' and its sub-tasks' : '' %>? This cannot be undone.">
             <input type="hidden" name="_csrf" value="<%= csrf %>"><button class="linklike danger"><%- icon('trash') %> Delete</button></form>
@@ -116,6 +132,7 @@
     <button type="button" class="<%= tab === 'description' ? 'on' : '' %>" data-tab="description">Description</button>
     <% if (!isNew) { %>
       <button type="button" class="<%= tab === 'subtasks' ? 'on' : '' %>" data-tab="subtasks">Sub-tasks<% if (task.sub_total) { %> <span class="count"><%= task.sub_closed %>/<%= task.sub_total %></span><% } %></button>
+      <% if (useTs) { %><button type="button" class="<%= tab === 'timesheets' ? 'on' : '' %>" data-tab="timesheets">Timesheets<% if (timesheets.length) { %> <span class="count"><%= fmtHours(spent) %></span><% } %></button><% } %>
       <% if (settings.feat_dependencies) { %><button type="button" class="<%= tab === 'blocked' ? 'on' : '' %>" data-tab="blocked">Blocked by<% if (deps.length) { %> <span class="count"><%= openDeps.length %></span><% } %></button><% } %>
     <% } %>
   </nav>
@@ -161,6 +178,46 @@
       <button class="btn sm primary">Add</button>
     </form>
   </section>
+
+  <% if (useTs) { const pct = task.allocated_hours ? Math.round(spent / task.allocated_hours * 100) : 0; %>
+  <section class="sheet panel-sheet panel" data-panel="timesheets" <%= tab === 'timesheets' ? '' : 'hidden' %>>
+    <div class="ts-summary">
+      <div><span class="muted small">Spent</span><strong><%= fmtHours(spent) %></strong></div>
+      <div><span class="muted small">Allocated</span><strong><%= fmtHours(task.allocated_hours) %></strong></div>
+      <div><span class="muted small">Remaining</span><strong class="<%= task.allocated_hours && spent > task.allocated_hours ? 'late' : '' %>"><%= task.allocated_hours ? fmtHours(task.allocated_hours - spent) : '—' %></strong></div>
+      <% if (task.allocated_hours) { %><div class="grow"><div class="progress <%= pct > 100 ? 'over' : '' %>"><span style="width:<%= Math.min(100, pct) %>%"></span></div><span class="muted small"><%= pct %>% of the allocated time</span></div><% } %>
+    </div>
+    <form method="post" action="/timesheets" class="inline-form ts-add">
+      <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="task_id" value="<%= task.id %>">
+      <input type="hidden" name="back" value="/tasks/<%= task.id %>?tab=timesheets">
+      <input type="date" name="date" value="<%= today() %>" required>
+      <input name="description" placeholder="What did you do?">
+      <input name="hours" placeholder="1:30" required inputmode="decimal" class="tiny-h">
+      <button class="btn sm primary">Add time</button>
+    </form>
+    <% if (timesheets.length) { %>
+    <table class="grid mt">
+      <thead><tr><th>Date</th><th>Employee</th><th>Description</th><th class="num">Hours</th><th></th></tr></thead>
+      <tbody>
+      <% timesheets.forEach(function (e) { %>
+        <tr>
+          <td class="nowrap"><%= fmtDate(e.date) %></td>
+          <td><%- avatar({ name: e.user_name, color: e.user_color }, 'sm') %> <%= e.user_name %></td>
+          <td><%= e.description || '' %></td>
+          <td class="num"><%= fmtHours(e.hours) %></td>
+          <td class="num nowrap">
+            <% if (e.validated) { %><span class="muted" title="Validated"><%- icon('lock', 'xs') %></span><% } %>
+            <% if (user.role === 'admin' || (e.user_id === user.id && !e.validated)) { %>
+              <a class="icon-btn" href="/timesheets/<%= e.id %>/edit?back=<%= encodeURIComponent(`/tasks/${task.id}?tab=timesheets`) %>" title="Edit"><%- icon('edit', 'xs') %></a>
+            <% } %>
+          </td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+    <% } %>
+  </section>
+  <% } %>
 
   <% if (settings.feat_dependencies) { %>
   <section class="sheet panel-sheet panel" data-panel="blocked" <%= tab === 'blocked' ? '' : 'hidden' %>>

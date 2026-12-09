@@ -1,0 +1,25 @@
+<%- include('../partials/header', { mainClass: 'bare' }) %>
+<section class="auth">
+  <div class="auth-card wide-card">
+    <div class="auth-brand"><span class="brand-mark"><%- icon('check') %></span><%= settings.app_name %></div>
+    <% if (done !== null) { %>
+      <h1>Thank you!</h1>
+      <p>We received your request<%= done ? ` (reference #${done})` : '' %>. We will get back to you soon.</p>
+      <p><a href="">Send another request</a></p>
+    <% } else { %>
+      <h1>Send us a request</h1>
+      <p class="muted">For <strong><%= project.name %></strong>. We reply by email.</p>
+      <% if (error) { %><p class="err"><%= error %></p><% } %>
+      <form method="post" class="stack">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <div class="hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+        <label>Your name<input name="name" value="<%= form.name || '' %>" required autocomplete="name"></label>
+        <label>Email<input type="email" name="email" value="<%= form.email || '' %>" required autocomplete="email"></label>
+        <label>Subject<input name="subject" value="<%= form.subject || '' %>" required maxlength="300"></label>
+        <label>Details<textarea name="description" rows="6"><%= form.description || '' %></textarea></label>
+        <button class="btn primary wide">Send</button>
+      </form>
+    <% } %>
+  </div>
+</section>
+<%- include('../partials/footer') %>
