@@ -1,0 +1,21 @@
+<%- include('../partials/header') %>
+<div class="control"><div class="control-left"><div class="crumbs"><h1>Settings</h1></div></div></div>
+<form method="post" action="/config/settings" class="sheet narrow-sheet">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <h3>General</h3>
+  <label>App name<input name="app_name" value="<%= settings.app_name %>" maxlength="60"><small class="muted">Shown in the top bar, the browser tab and on customer share links.</small></label>
+  <h3 class="mt">Tasks</h3>
+  <div class="settings-grid">
+    <% [
+      ['feat_project_stages', 'Project stages', 'Track each project on a stage board (for example To Do, In Progress, Done) on the Projects page.'],
+      ['feat_milestones', 'Milestones', 'Mark key moments in a project and link tasks to them.'],
+      ['feat_dependencies', 'Task dependencies', 'Let a task wait on other tasks. It shows as Waiting until they are closed.'],
+      ['feat_recurring', 'Recurring tasks', 'Repeat a task every few days, weeks, months or years.'],
+    ].forEach(function ([k, label, help]) { %>
+      <label class="setting"><input type="checkbox" name="<%= k %>" <%= settings[k] ? 'checked' : '' %>>
+        <span><strong><%= label %></strong><small class="muted"><%= help %></small></span></label>
+    <% }) %>
+  </div>
+  <div class="actions"><button class="btn primary">Save</button></div>
+</form>
+<%- include('../partials/footer') %>

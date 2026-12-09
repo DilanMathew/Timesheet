@@ -1,0 +1,36 @@
+<%- include('partials/header') %>
+<div class="share-head">
+  <div class="muted small">Shared by <%= settings.app_name %><%= project.partner_name ? ` with ${project.partner_name}` : '' %> · read-only</div>
+  <h1><%= project.name %></h1>
+  <% if (project.status) { %><span class="status-pill" style="--c:<%= STATUS_COLORS[project.status] %>"><%= PROJECT_STATUS[project.status] %></span><% } %>
+  <% if (project.date_start || project.date_end) { %><span class="muted"><%= project.date_start ? fmtDate(project.date_start) : '…' %> → <%= project.date_end ? fmtDate(project.date_end) : '…' %></span><% } %>
+  <% if (project.description) { %><div class="rich"><%- rich(project.description) %></div><% } %>
+</div>
+<% if (settings.feat_milestones && milestones.length) { %>
+<div class="card pad">
+  <h3>Milestones</h3>
+  <ul class="milestones"><% milestones.forEach(function (m) { %>
+    <li class="<%= m.reached ? 'reached' : '' %>"><span class="check-btn <%= m.reached ? 'on' : '' %>"><%- icon('check') %></span><div class="grow"><strong><%= m.name %></strong> <span class="muted small"><%= m.deadline ? fmtDate(m.deadline) : '' %></span></div></li>
+  <% }) %></ul>
+</div>
+<% } %>
+<div class="board">
+<% stages.forEach(function (s) { const list = tasks.filter(function (t) { return t.stage_id === s.id; }); if (s.fold && !list.length) return; %>
+  <section class="col">
+    <header class="col-head"><h3><%= s.name %></h3><span class="count"><%= list.length %></span></header>
+    <div class="col-body">
+      <% list.forEach(function (t) { %>
+        <article class="tcard <%= t.closed ? 'closed' : '' %>">
+          <div class="tcard-top"><span class="tcard-name"><%= t.name %></span></div>
+          <div class="tcard-meta">
+            <% if (t.deadline) { %><span class="<%= t.late ? 'late' : '' %>"><%- icon('calendar', 'xs') %> <%= fmtDate(t.deadline) %></span><% } %>
+            <% if (t.sub_total) { %><span><%- icon('subtask', 'xs') %> <%= t.sub_closed %>/<%= t.sub_total %></span><% } %>
+          </div>
+          <div class="tcard-foot"><span class="grow"></span><%- avatars(t.assignees) %> <%- stateIcon(t.display_state) %></div>
+        </article>
+      <% }) %>
+    </div>
+  </section>
+<% }) %>
+</div>
+<%- include('partials/footer') %>

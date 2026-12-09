@@ -1,0 +1,37 @@
+<%- include('partials/header') %>
+<div class="control">
+  <div class="control-left"><div class="crumbs"><h1><%= who === 'all' ? 'Everyone’s activities' : 'My Activities' %></h1></div></div>
+  <% if (user.role === 'admin') { %>
+  <div class="control-right"><div class="seg">
+    <a class="<%= who === 'me' ? 'on' : '' %>" href="/activities">Mine</a>
+    <a class="<%= who === 'all' ? 'on' : '' %>" href="/activities?who=all">Everyone</a>
+  </div></div>
+  <% } %>
+</div>
+<% if (!total) { %>
+  <div class="empty"><div class="empty-ic"><%- icon('clock') %></div><h2>Nothing planned</h2><p>Schedule calls, meetings and to-dos from any task’s <em>Activity</em> button.</p></div>
+<% } %>
+<div class="act-groups">
+<% groups.forEach(function (g) { if (!g.rows.length) return; %>
+  <section class="card act-group">
+    <h2 class="<%= g.key %>-text"><%= g.label %> <span class="count"><%= g.rows.length %></span></h2>
+    <% g.rows.forEach(function (a) { %>
+      <div class="activity">
+        <span class="act-ic <%= g.key %>"><%- icon(a.icon) %></span>
+        <div class="grow">
+          <div><strong><%= a.type_name %></strong><%= a.summary ? ` · ${a.summary}` : '' %></div>
+          <div class="small"><a href="/tasks/<%= a.task_id %>#chatter"><%= a.task_name %></a> <span class="muted">· <%= a.project_name %> · due <%= fmtDate(a.due_date) %> (<%= relDay(a.due_date) %>)</span>
+            <% if (who === 'all') { %><span class="muted"> · <%= a.user_name %></span><% } %></div>
+          <% if (a.note) { %><div class="muted small"><%= a.note %></div><% } %>
+        </div>
+        <form method="post" action="/activities/<%= a.id %>" class="nowrap">
+          <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="<%= who === 'all' ? '/activities?who=all' : '/activities' %>">
+          <button class="btn sm" name="action" value="done"><%- icon('check', 'xs') %> Done</button>
+          <button class="icon-btn" name="action" value="cancel" title="Cancel"><%- icon('x') %></button>
+        </form>
+      </div>
+    <% }) %>
+  </section>
+<% }) %>
+</div>
+<%- include('partials/footer') %>

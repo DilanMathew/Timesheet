@@ -3,66 +3,83 @@ const express = require('express');
 const session = require('express-session');
 const PgSession = require('connect-pg-simple')(session);
 const helmet = require('helmet');
-const { pool } = require('./db');
-const { loadUser, flash, csrf } = require('./middleware');
-const dates = require('./dates');
-const util = require('./util');
+const { pool, query } = require('./db');
+const { loadUser, loadSettings, flash, csrf, requireLogin } = require('./middleware');
+const helpers = require('./helpers');
 
 function createApp() {
-  const isProd = process.env.NODE_ENV === 'production';
-  const secret = process.env.SESSION_SECRET || (isProd ? null : 'dev-only-secret');
-  if (!secret) throw new Error('SESSION_SECRET must be set in production.');
-
   const app = express();
   app.set('view engine', 'ejs');
   app.set('views', path.join(__dirname, '..', 'views'));
   app.set('trust proxy', 1);
-  app.disable('x-powered-by');
+  app.set('query parser', 'extended');
+  Object.assign(app.locals, helpers);
+  const { FILTERS, GROUPS } = require('./services/tasks');
+  Object.assign(app.locals, { FILTERS, GROUPS });
 
   app.use(helmet({
-    contentSecurityPolicy: { directives: { upgradeInsecureRequests: isProd ? [] : null } },
+    contentSecurityPolicy: {
+      directives: { 'script-src': ["'self'"], 'img-src': ["'self'", 'data:'], 'style-src': ["'self'", "'unsafe-inline'"] },
+    },
   }));
-  app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: isProd ? '1h' : 0 }));
-  app.use(express.urlencoded({ extended: true, limit: '500kb', parameterLimit: 5000 }));
-  app.get('/healthz', (req, res) => res.send('ok'));
-
+  app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
+  app.get('/healthz', (req, res) => res.json({ ok: true }));
+  app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+  app.use(express.json({ limit: '1mb' }));
   app.use(session({
     store: new PgSession({ pool, createTableIfMissing: true }),
-    name: 'ts.sid',
-    secret,
+    secret: process.env.SESSION_SECRET || 'dev-only-secret-change-me',
     resave: false,
     saveUninitialized: false,
-    cookie: { httpOnly: true, sameSite: 'lax', secure: isProd, maxAge: 1000 * 60 * 60 * 12 },
+    cookie: { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 1000 * 60 * 60 * 24 * 14 },
   }));
-
-  app.locals.demoMode = process.env.DEMO_MODE === '1';
-  app.locals.dates = dates;
-  app.locals.fmtHours = util.fmtHours;
-  app.locals.fmtMoney = util.fmtMoney;
-  app.locals.projectLabel = util.projectLabel;
-
+  const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+  app.use(wrap(loadSettings));
   app.use((req, res, next) => {
     res.locals.path = req.path;
+    res.locals.query = req.query;
+    res.locals.title = '';
+    res.locals.user = null;
     next();
   });
-  app.use(loadUser);
   app.use(flash);
   app.use(csrf);
+  app.use(wrap(loadUser));
+
+  // First run: no users yet, so send everyone to the setup page.
+  app.use(wrap(async (req, res, next) => {
+    if (req.path === '/setup' || req.path.startsWith('/share/')) return next();
+    const { rows } = await query('SELECT EXISTS (SELECT 1 FROM users) AS any');
+    if (!rows[0].any) return res.redirect('/setup');
+    next();
+  }));
+
+  // Count of the signed-in user's open activities for the top bar.
+  app.use(wrap(async (req, res, next) => {
+    res.locals.activityCount = 0;
+    if (req.user && req.method === 'GET') {
+      const { rows } = await query('SELECT count(*) AS n FROM activities WHERE user_id = $1 AND done_at IS NULL', [req.user.id]);
+      res.locals.activityCount = rows[0].n;
+    }
+    next();
+  }));
 
   app.use(require('./routes/auth'));
-  app.use(require('./routes/time'));
-  app.use(require('./routes/approvals'));
-  app.use(require('./routes/reports'));
-  app.use(require('./routes/billing'));
-  app.use(require('./routes/admin'));
+  app.use(require('./routes/share'));
+  app.get('/', (req, res) => res.redirect(req.user ? '/projects' : '/login'));
+  app.use(requireLogin);
+  app.use(require('./routes/projects'));
+  app.use(require('./routes/tasks'));
+  app.use(require('./routes/activities'));
+  app.use('/api', require('./routes/api'));
+  app.use('/config', require('./routes/config'));
 
-  app.use((req, res) => {
-    res.status(404).render('error', { title: 'Not found', message: 'That page does not exist.' });
-  });
+  app.use((req, res) => res.status(404).render('error', { title: 'Not found', message: 'That page does not exist.' }));
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
     console.error(err);
-    res.status(500).render('error', { title: 'Something went wrong', message: 'An unexpected error occurred. Please try again.' });
+    if (req.is('json') || req.path.startsWith('/api/')) return res.status(500).json({ error: 'Something went wrong.' });
+    res.status(500).render('error', { title: 'Something went wrong', message: 'The server hit an error. Try again, and tell your administrator if it keeps happening.' });
   });
   return app;
 }

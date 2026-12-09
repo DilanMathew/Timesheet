@@ -1,14 +1,13 @@
 {
-  "name": "timesheet",
+  "name": "workdesk",
   "version": "1.0.0",
   "private": true,
-  "description": "Company timesheets: daily and weekly time entry, projects and clients, manager approvals, reports and CSV export.",
+  "description": "Projects, tasks and timesheets for your team.",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node --test test/*.test.js",
-    "seed:demo": "node src/seed-demo.js"
+    "test": "node --test test/*.test.js"
   },
   "engines": {
     "node": ">=20"

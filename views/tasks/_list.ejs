@@ -1,0 +1,37 @@
+<% if (!tasks.length) { %>
+  <div class="empty"><div class="empty-ic"><%- icon('list') %></div><h2>No tasks match</h2>
+    <p><%= project ? 'Add a task with New, or remove a filter.' : 'Remove a filter or search for something else.' %></p></div>
+<% } else { %>
+<div class="card table-wrap">
+<table class="grid tasks-grid">
+  <thead><tr>
+    <th class="w1"></th><th>Task</th><% if (!project) { %><th>Project</th><% } %><th>Assignees</th><th>Deadline</th>
+    <% if (settings.feat_milestones) { %><th>Milestone</th><% } %><th>Tags</th><th class="num">Allocated</th><% if (project) { %><th>Stage</th><% } %><th>Status</th>
+  </tr></thead>
+  <% groups.forEach(function (g) { const hours = g.rows.reduce(function (a, t) { return a + (t.allocated_hours || 0); }, 0); %>
+  <tbody class="group" data-group>
+    <% if (groups.length > 1 || g.key !== 'all') { %>
+      <tr class="group-row" data-toggle-group><td colspan="12"><%- icon('down', 'xs caret') %> <strong><%= g.label %></strong> <span class="muted">(<%= g.rows.length %>)</span><span class="grow"></span><span class="muted small right"><%= fmtHours(hours) %></span></td></tr>
+    <% } %>
+    <% g.rows.forEach(function (t) { %>
+    <tr class="<%= t.closed ? 'closed' : '' %>" data-href="/tasks/<%= t.id %>">
+      <td><button class="star <%= t.priority ? 'on' : '' %>" data-star="<%= t.id %>" title="Starred"><%- icon('star') %></button></td>
+      <td><a href="/tasks/<%= t.id %>"><%= t.name %></a>
+        <% if (t.parent_name) { %><span class="muted small"> ↳ <%= t.parent_name %></span><% } %>
+        <% if (t.sub_total) { %><span class="muted small" title="Sub-tasks"> <%- icon('subtask', 'xs') %><%= t.sub_closed %>/<%= t.sub_total %></span><% } %>
+      </td>
+      <% if (!project) { %><td><a href="/projects/<%= t.project_id %>/tasks"><%= t.project_name %></a></td><% } %>
+      <td><%- avatars(t.assignees, 4) %></td>
+      <td class="nowrap <%= t.late ? 'late' : '' %>"><%= t.deadline ? fmtDate(t.deadline) : '' %></td>
+      <% if (settings.feat_milestones) { %><td><%= t.milestone_name || '' %></td><% } %>
+      <td><% t.tags.forEach(function (x) { %><%- tagChip(x) %><% }) %></td>
+      <td class="num"><%= t.allocated_hours ? fmtHours(t.allocated_hours) : '' %></td>
+      <% if (project) { %><td><%= t.stage_name || '' %></td><% } %>
+      <td class="nowrap"><%- stateIcon(t.display_state) %> <%= STATES[t.display_state].label %></td>
+    </tr>
+    <% }) %>
+  </tbody>
+  <% }) %>
+</table>
+</div>
+<% } %>

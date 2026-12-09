@@ -1,0 +1,204 @@
+<%- include('../partials/header') %>
+<%
+  const isNew = !task.id;
+  const assigneeIds = (task.assignees || []).map(function (u) { return u.id; });
+  const tagIds = (task.tags || []).map(function (g) { return g.id; });
+  const tab = ['subtasks', 'blocked'].includes(query.tab) && !isNew ? query.tab : 'description';
+  const openDeps = (deps || []).filter(function (d) { return !['done', 'cancelled'].includes(d.state); });
+  const editDesc = isNew || !task.description;
+%>
+<div class="control">
+  <div class="control-left">
+    <div class="crumbs">
+      <a href="/projects">Projects</a><span>/</span>
+      <a href="/projects/<%= task.project_id %>/tasks"><%= project ? project.name : task.project_name %></a><span>/</span>
+      <% if (task.parent_id && task.parent_name) { %><a href="/tasks/<%= task.parent_id %>"><%= task.parent_name %></a><span>/</span><% } %>
+      <h1><%= isNew ? 'New' : task.name %></h1>
+    </div>
+    <button class="btn primary" form="taskform">Save</button>
+    <a class="btn" href="<%= isNew ? `/projects/${task.project_id}/tasks` : `/tasks/${task.id}` %>">Discard</a>
+    <% if (!isNew) { %>
+      <details class="menu">
+        <summary class="icon-btn" title="Actions"><%- icon('gear') %></summary>
+        <div class="menu-pop">
+          <a href="/tasks/new?project=<%= task.project_id %>&parent=<%= task.id %>"><%- icon('subtask') %> New sub-task (full form)</a>
+          <form method="post" action="/tasks/<%= task.id %>/delete" data-confirm="Delete “<%= task.name %>”<%= task.sub_total ? ' and its sub-tasks' : '' %>? This cannot be undone.">
+            <input type="hidden" name="_csrf" value="<%= csrf %>"><button class="linklike danger"><%- icon('trash') %> Delete</button></form>
+        </div>
+      </details>
+    <% } %>
+  </div>
+</div>
+
+<div class="formview <%= isNew ? 'no-chatter' : '' %>">
+<form id="taskform" method="post" action="<%= isNew ? '/tasks' : `/tasks/${task.id}` %>" class="sheet task-sheet">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <% if (task.parent_id) { %><input type="hidden" name="parent_id" value="<%= task.parent_id %>"><% } %>
+
+  <div class="sheet-head">
+    <% if (stages.length) { %>
+    <div class="stagebar" role="radiogroup" aria-label="Stage">
+      <% stages.forEach(function (s) { %>
+        <label class="<%= task.stage_id === s.id ? 'on' : '' %>"><input type="radio" name="stage_id" value="<%= s.id %>" <%= task.stage_id === s.id ? 'checked' : '' %> <%= isNew ? '' : 'data-autosubmit' %>><span><%= s.name %></span></label>
+      <% }) %>
+    </div>
+    <% } %>
+  </div>
+
+  <div class="title-row">
+    <label class="star-toggle" title="Starred"><input type="checkbox" name="priority" value="1" <%= task.priority ? 'checked' : '' %>><span class="star <%= task.priority ? 'on' : '' %>"><%- icon('star') %></span></label>
+    <input class="title-input" name="name" value="<%= task.name %>" placeholder="Task title…" required <%= isNew ? 'autofocus' : '' %>>
+    <label class="state-select" title="Status">
+      <%- stateIcon(task.display_state) %>
+      <select name="state">
+        <% for (const [k, s] of Object.entries(STATES)) { if (k === 'waiting') continue; %>
+          <option value="<%= k %>" <%= task.state === k ? 'selected' : '' %>><%= s.label %></option>
+        <% } %>
+      </select>
+    </label>
+  </div>
+  <% if (task.display_state === 'waiting') { %>
+    <p class="hint"><%- icon('lock', 'xs') %> Waiting on <%= openDeps.length %> other task<%= openDeps.length === 1 ? '' : 's' %>. See “Blocked by”.</p>
+  <% } %>
+
+  <div class="fields two">
+    <label>Project
+      <select name="project_id" required>
+        <% projects.forEach(function (p) { %><option value="<%= p.id %>" <%= task.project_id === p.id ? 'selected' : '' %>><%= p.name %></option><% }) %>
+      </select>
+    </label>
+    <label>Customer
+      <select name="partner_id"><option value="">—</option>
+        <% partners.forEach(function (c) { %><option value="<%= c.id %>" <%= task.partner_id === c.id ? 'selected' : '' %>><%= c.name %></option><% }) %>
+      </select>
+    </label>
+    <label>Assignees
+      <select name="assignees" multiple data-picker>
+        <% users.forEach(function (u) { %><option value="<%= u.id %>" data-color="<%= color(u.color) %>" data-avatar="<%= initials(u.name) %>" <%= assigneeIds.includes(u.id) ? 'selected' : '' %>><%= u.name %></option><% }) %>
+      </select>
+    </label>
+    <label>Deadline<input type="date" name="deadline" value="<%= task.deadline || '' %>"></label>
+    <label>Tags
+      <select name="tags" multiple data-picker data-create="1">
+        <% allTags.forEach(function (g) { %><option value="<%= g.id %>" data-color="<%= color(g.color) %>" <%= tagIds.includes(g.id) ? 'selected' : '' %>><%= g.name %></option><% }) %>
+      </select>
+    </label>
+    <label>Planned dates
+      <span class="range"><input type="date" name="date_start" value="<%= task.date_start || '' %>"><span>→</span><input type="date" name="date_end" value="<%= task.date_end || '' %>"></span>
+    </label>
+    <% if (settings.feat_milestones) { %>
+    <label>Milestone
+      <select name="milestone_id"><option value="">—</option>
+        <% milestones.forEach(function (m) { %><option value="<%= m.id %>" <%= task.milestone_id === m.id ? 'selected' : '' %>><%= m.name %><%= m.reached ? ' (reached)' : '' %></option><% }) %>
+      </select>
+      <small><a href="/projects/<%= task.project_id %>/updates">Manage milestones</a></small>
+    </label>
+    <% } %>
+    <label>Allocated time<input name="allocated_hours" value="<%= task.allocated_hours ? fmtHours(task.allocated_hours) : '' %>" placeholder="00:00" inputmode="decimal">
+      <% if (task.sub_total) { %><small class="muted">Sub-tasks: <%= fmtHours(subtasks.reduce(function (a, s) { return a + s.allocated_hours; }, 0)) %></small><% } %>
+    </label>
+    <% if (settings.feat_recurring) { %>
+    <div class="field">
+      <label class="check"><input type="checkbox" name="recurring" value="1" data-shows="#rec" <%= recurrence ? 'checked' : '' %>> Recurrent</label>
+      <div id="rec" class="rec" <%= recurrence ? '' : 'hidden' %>>
+        Every <input type="number" name="rec_every" min="1" max="365" value="<%= recurrence ? recurrence.every : 1 %>" class="tiny">
+        <select name="rec_unit">
+          <% [['day', 'days'], ['week', 'weeks'], ['month', 'months'], ['year', 'years']].forEach(function ([k, l]) { %><option value="<%= k %>" <%= (recurrence ? recurrence.unit : 'week') === k ? 'selected' : '' %>><%= l %></option><% }) %>
+        </select>
+        until <input type="date" name="rec_until" value="<%= recurrence && recurrence.until ? recurrence.until : '' %>">
+        <small class="muted block">When the task is marked Done, the next one is created with its dates moved on.</small>
+      </div>
+    </div>
+    <% } %>
+  </div>
+
+  <nav class="subtabs" role="tablist">
+    <button type="button" class="<%= tab === 'description' ? 'on' : '' %>" data-tab="description">Description</button>
+    <% if (!isNew) { %>
+      <button type="button" class="<%= tab === 'subtasks' ? 'on' : '' %>" data-tab="subtasks">Sub-tasks<% if (task.sub_total) { %> <span class="count"><%= task.sub_closed %>/<%= task.sub_total %></span><% } %></button>
+      <% if (settings.feat_dependencies) { %><button type="button" class="<%= tab === 'blocked' ? 'on' : '' %>" data-tab="blocked">Blocked by<% if (deps.length) { %> <span class="count"><%= openDeps.length %></span><% } %></button><% } %>
+    <% } %>
+  </nav>
+
+  <section class="panel" data-panel="description" <%= tab === 'description' ? '' : 'hidden' %>>
+    <% if (!editDesc) { %>
+      <div class="rich desc-view" data-task="<%= task.id %>"><%- rich(task.description, true) %></div>
+      <button type="button" class="btn sm" data-edit-desc><%- icon('edit', 'xs') %> Edit description</button>
+    <% } %>
+    <textarea name="description" rows="10" class="desc-edit" <%= editDesc ? '' : 'hidden disabled' %> placeholder="Add details. Start a line with “- [ ] ” to make a checklist item, “## ” for a heading, “- ” for a bullet."><%= task.description || '' %></textarea>
+  </section>
+</form>
+
+<% if (!isNew) { %>
+  <section class="sheet panel-sheet panel" data-panel="subtasks" <%= tab === 'subtasks' ? '' : 'hidden' %>>
+    <table class="grid">
+      <thead><tr><th>Sub-task</th><th>Assignees</th><th>Deadline</th><th class="num">Allocated</th><th>Status</th></tr></thead>
+      <tbody>
+      <% subtasks.forEach(function (s) { %>
+        <tr class="<%= s.closed ? 'closed' : '' %>">
+          <td><a href="/tasks/<%= s.id %>"><%= s.name %></a></td>
+          <td><%- avatars(s.assignees) %></td>
+          <td class="<%= s.late ? 'late' : '' %>"><%= s.deadline ? fmtDate(s.deadline) : '' %></td>
+          <td class="num"><%= s.allocated_hours ? fmtHours(s.allocated_hours) : '' %></td>
+          <td>
+            <details class="menu right state-menu inline-menu">
+              <summary data-state-ic="<%= s.id %>"><%- stateIcon(s.display_state) %> <span data-state-label="<%= s.id %>"><%= STATES[s.display_state].label %></span></summary>
+              <div class="menu-pop">
+                <% for (const [k, st] of Object.entries(STATES)) { if (k === 'waiting') continue; %>
+                  <button class="linklike" data-set-state="<%= k %>" data-task="<%= s.id %>"><%- stateIcon(k) %> <%= st.label %></button>
+                <% } %>
+              </div>
+            </details>
+          </td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+    <form method="post" action="/tasks/<%= task.id %>/subtasks" class="inline-form">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <input name="name" placeholder="Add a sub-task" required>
+      <select name="user_id"><option value="">Unassigned</option><% users.forEach(function (u) { %><option value="<%= u.id %>"><%= u.name %></option><% }) %></select>
+      <button class="btn sm primary">Add</button>
+    </form>
+  </section>
+
+  <% if (settings.feat_dependencies) { %>
+  <section class="sheet panel-sheet panel" data-panel="blocked" <%= tab === 'blocked' ? '' : 'hidden' %>>
+    <p class="muted small">This task shows as <strong>Waiting</strong> until every task below is Done or Cancelled.</p>
+    <% if (deps.length) { %>
+    <table class="grid">
+      <thead><tr><th>Task</th><th>Project</th><th>Deadline</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      <% deps.forEach(function (d) { %>
+        <tr class="<%= ['done', 'cancelled'].includes(d.state) ? 'closed' : '' %>">
+          <td><a href="/tasks/<%= d.id %>"><%= d.name %></a></td><td><%= d.project_name %></td>
+          <td><%= d.deadline ? fmtDate(d.deadline) : '' %></td>
+          <td><%- stateIcon(d.state) %> <%= STATES[d.state].label %></td>
+          <td class="num"><form method="post" action="/tasks/<%= task.id %>/dependencies"><input type="hidden" name="_csrf" value="<%= csrf %>">
+            <input type="hidden" name="action" value="remove"><input type="hidden" name="depends_on_id" value="<%= d.id %>">
+            <button class="icon-btn" title="Remove"><%- icon('x') %></button></form></td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+    <% } %>
+    <% if (depCandidates.length) { %>
+    <form method="post" action="/tasks/<%= task.id %>/dependencies" class="inline-form">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <select name="depends_on_id" required><option value="">Choose a task this one waits on…</option>
+        <% depCandidates.forEach(function (c) { %><option value="<%= c.id %>"><%= c.name %></option><% }) %>
+      </select>
+      <button class="btn sm primary">Add</button>
+    </form>
+    <% } %>
+    <% if (blocking && blocking.length) { %>
+      <h4 class="mt">Tasks waiting on this one</h4>
+      <ul class="plain"><% blocking.forEach(function (b) { %><li><%- stateIcon(b.state) %> <a href="/tasks/<%= b.id %>"><%= b.name %></a></li><% }) %></ul>
+    <% } %>
+  </section>
+  <% } %>
+
+  <%- include('_chatter') %>
+<% } %>
+</div>
+<%- include('../partials/footer') %>

@@ -1,0 +1,28 @@
+<%- include('../partials/header') %>
+<div class="control"><div class="control-left"><div class="crumbs"><a href="/config/settings">Configuration</a><span>/</span><h1>Project stages</h1></div></div></div>
+<div class="card table-wrap narrow">
+<table class="grid">
+  <thead><tr><th class="w1">Order</th><th>Name</th><th>Folded</th><th class="num">Projects</th><th></th></tr></thead>
+  <tbody>
+  <% rows.forEach(function (s) { %>
+    <tr>
+      <td><input form="ps<%= s.id %>" name="sequence" type="number" value="<%= s.sequence %>" class="tiny"></td>
+      <td><input form="ps<%= s.id %>" name="name" value="<%= s.name %>" required></td>
+      <td><input form="ps<%= s.id %>" name="fold" type="checkbox" <%= s.fold ? 'checked' : '' %>></td>
+      <td class="num"><%= s.projects %></td>
+      <td class="nowrap num">
+        <form id="ps<%= s.id %>" method="post" action="/config/project-stages" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="id" value="<%= s.id %>"><button class="btn sm">Save</button></form>
+        <form method="post" action="/config/project-stages/<%= s.id %>/delete" class="inline" data-confirm="Delete stage “<%= s.name %>”? Its projects will show with no stage."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="icon-btn" title="Delete"><%- icon('trash') %></button></form>
+      </td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table>
+<form method="post" action="/config/project-stages" class="inline-form pad">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <input name="name" placeholder="New stage name" required>
+  <label class="check"><input type="checkbox" name="fold"> Folded</label>
+  <button class="btn primary sm">Add stage</button>
+</form>
+</div>
+<%- include('../partials/footer') %>

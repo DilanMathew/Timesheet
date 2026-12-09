@@ -1,0 +1,62 @@
+<% const drag = Boolean(project); %>
+<% if (!columns.length && !project) { %>
+  <div class="empty"><div class="empty-ic"><%- icon('todo') %></div><h2>No tasks here</h2><p>Try removing a filter, or open a project to add tasks.</p></div>
+<% } %>
+<div class="board" data-board="tasks" <% if (project) { %>data-project="<%= project.id %>"<% } %>>
+<% columns.forEach(function (col) {
+  const s = col.stage;
+  const counts = {};
+  col.tasks.forEach(function (t) { counts[t.display_state] = (counts[t.display_state] || 0) + 1; });
+  const hours = col.tasks.reduce(function (a, t) { return a + (t.allocated_hours || 0); }, 0);
+%>
+  <section class="col <%= s.fold ? 'folded' : '' %>" data-stage="<%= s.id %>" <%= drag && s.id ? 'data-stage-drag' : '' %>>
+    <header class="col-head" <%= drag && s.id ? 'draggable=true' : '' %>>
+      <% if (s.fold) { %>
+        <button class="fold-btn" data-unfold="<%= s.id %>" title="Unfold"><span class="vname"><%= s.name %></span><span class="count"><%= col.tasks.length %></span></button>
+      <% } else { %>
+        <h3 data-rename="<%= drag && s.id ? s.id : '' %>"><%= s.name %></h3>
+        <span class="count" title="<%= fmtHours(hours) %> allocated"><%= col.tasks.length %></span>
+        <% if (drag && s.id) { %>
+          <button class="icon-btn" data-quick="<%= s.id %>" title="Quick add"><%- icon('plus') %></button>
+          <details class="menu right">
+            <summary class="icon-btn" title="Stage options"><%- icon('dots') %></summary>
+            <div class="menu-pop">
+              <button class="linklike" data-fold="<%= s.id %>">Fold</button>
+              <button class="linklike" data-rename-btn="<%= s.id %>">Rename</button>
+              <button class="linklike danger" data-del-stage="<%= s.id %>">Delete</button>
+            </div>
+          </details>
+        <% } %>
+      <% } %>
+    </header>
+    <% if (!s.fold) { %>
+      <div class="statebar" title="Click a colour to show only those tasks">
+        <% ['approved', 'changes_requested', 'in_progress', 'waiting', 'done', 'cancelled'].forEach(function (k) { if (!counts[k]) return; %>
+          <span data-filter-state="<%= k %>" style="flex:<%= counts[k] %>;background:<%= STATE_COLORS[k] %>" title="<%= STATES[k].label %>: <%= counts[k] %>"></span>
+        <% }) %>
+      </div>
+      <% if (drag && s.id) { %>
+      <form class="quick" method="post" action="/tasks" hidden data-quick-form="<%= s.id %>">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="hidden" name="quick" value="1">
+        <input type="hidden" name="project_id" value="<%= project.id %>">
+        <input type="hidden" name="stage_id" value="<%= s.id %>">
+        <input type="hidden" name="back" value="<%= url(base, query) %>">
+        <input name="name" placeholder="Task title" required>
+        <div class="quick-actions"><button class="btn primary sm">Add</button><a class="btn sm" href="/tasks/new?project=<%= project.id %>&stage=<%= s.id %>">Edit</a></div>
+      </form>
+      <% } %>
+      <div class="col-body" data-drop>
+        <% col.tasks.forEach(function (t) { %><%- include('_card', { t, drag }) %><% }) %>
+      </div>
+    <% } %>
+  </section>
+<% }) %>
+<% if (project) { %>
+  <section class="col add-col">
+    <form data-add-stage="<%= project.id %>" class="add-stage">
+      <input name="name" placeholder="+ Add a stage" required maxlength="100">
+    </form>
+  </section>
+<% } %>
+</div>

@@ -1,40 +1,72 @@
-const { query } = require('./db');
+// Small shared helpers: dates as 'YYYY-MM-DD' strings, parsing and display.
 
-// Accepts "7.5", "7,5", "7:30" or "" (zero). Returns hours rounded to 0.01, or null if invalid.
-function parseHours(input) {
-  const s = String(input ?? '').trim().replace(',', '.');
-  if (s === '') return 0;
-  let h;
-  const m = /^(\d{1,2}):([0-5]\d)$/.exec(s);
-  if (m) h = Number(m[1]) + Number(m[2]) / 60;
-  else if (/^\d{0,2}(\.\d+)?$/.test(s)) h = Number(s);
-  else return null;
-  if (!Number.isFinite(h) || h < 0 || h > 24) return null;
-  return Math.round(h * 100) / 100;
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseISO(s) {
+  if (typeof s !== 'string' || !ISO.test(s)) return null;
+  const d = new Date(`${s}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s ? null : d;
+}
+const isDate = (s) => parseISO(s) !== null;
+const toISO = (d) => d.toISOString().slice(0, 10);
+
+function today() {
+  const n = new Date();
+  const p = (x) => String(x).padStart(2, '0');
+  return `${n.getFullYear()}-${p(n.getMonth() + 1)}-${p(n.getDate())}`;
 }
 
-function parseMoney(input) {
-  const s = String(input ?? '').trim().replace(',', '.');
-  if (s === '') return null;
-  if (!/^\d+(\.\d{1,2})?$/.test(s)) return NaN;
-  return Number(s);
+function addDays(s, n) {
+  const d = parseISO(s);
+  d.setUTCDate(d.getUTCDate() + n);
+  return toISO(d);
 }
 
-function round2(n) {
-  return Math.round((n + Number.EPSILON) * 100) / 100;
+function addPeriod(s, every, unit) {
+  if (unit === 'day') return addDays(s, every);
+  if (unit === 'week') return addDays(s, every * 7);
+  const d = parseISO(s);
+  const day = d.getUTCDate();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + (unit === 'year' ? 12 * every : every));
+  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(day, last));
+  return toISO(d);
+}
+
+const daysBetween = (a, b) => Math.round((parseISO(b) - parseISO(a)) / 86400000);
+const weekStart = (s) => addDays(s, -((parseISO(s).getUTCDay() + 6) % 7));
+const monthStart = (s) => `${s.slice(0, 7)}-01`;
+
+function fmtDate(s, opts = { day: 'numeric', month: 'short', year: 'numeric' }) {
+  const d = parseISO(s);
+  return d ? d.toLocaleDateString('en-GB', { ...opts, timeZone: 'UTC' }) : '';
+}
+
+// "Today", "Tomorrow", "In 3 days", "Yesterday", "5 days ago".
+function relDay(s) {
+  if (!s) return '';
+  const n = daysBetween(today(), s);
+  if (n === 0) return 'Today';
+  if (n === 1) return 'Tomorrow';
+  if (n === -1) return 'Yesterday';
+  return n > 0 ? `In ${n} days` : `${-n} days ago`;
 }
 
 function fmtHours(h) {
   const n = Number(h) || 0;
-  return n.toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1');
+  const sign = n < 0 ? '-' : '';
+  const m = Math.round(Math.abs(n) * 60);
+  return `${sign}${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 }
 
-function fmtMoney(n, currency) {
-  try {
-    return new Intl.NumberFormat('en-GB', { style: 'currency', currency }).format(n);
-  } catch {
-    return `${currency} ${Number(n).toFixed(2)}`;
-  }
+// "7.5", "7,5", "7:30" -> 7.5; '' -> 0; invalid -> null.
+function parseHours(v) {
+  const s = String(v ?? '').trim().replace(',', '.');
+  if (s === '') return 0;
+  const m = /^(\d{1,4}):([0-5]\d)$/.exec(s);
+  const h = m ? Number(m[1]) + Number(m[2]) / 60 : (/^\d{0,4}(\.\d+)?$/.test(s) ? Number(s) : NaN);
+  return Number.isFinite(h) && h >= 0 && h <= 100000 ? Math.round(h * 100) / 100 : null;
 }
 
 function toInt(v) {
@@ -42,64 +74,34 @@ function toInt(v) {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
-function str(v, max = 2000) {
+const toIds = (v) => [...new Set([].concat(v ?? []).flatMap((x) => String(x).split(',')).map(toInt).filter(Boolean))];
+
+function str(v, max = 5000) {
   return typeof v === 'string' ? v.trim().slice(0, max) : '';
 }
 
-// The week's approval status for one user ('draft' if never submitted).
-async function getSheet(userId, weekStart, db = { query }) {
-  const { rows } = await db.query(
-    'SELECT * FROM timesheets WHERE user_id = $1 AND week_start = $2',
-    [userId, weekStart],
-  );
-  return rows[0] || { status: 'draft', user_id: userId, week_start: weekStart };
+function initials(name) {
+  const parts = String(name || '?').trim().split(/\s+/);
+  return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
 }
 
-function isLocked(sheet) {
-  return sheet.status === 'submitted' || sheet.status === 'approved';
-}
+const PALETTE = ['#64748b', '#dc2626', '#ea580c', '#ca8a04', '#16a34a', '#0d9488', '#0284c7', '#4f46e5', '#9333ea', '#db2777', '#57534e', '#0891b2'];
+const color = (i) => PALETTE[Math.abs(Number(i) || 0) % PALETTE.length];
 
-async function activeProjects() {
-  const { rows } = await query(`
-    SELECT p.id, p.name, p.code, c.name AS client_name
-    FROM projects p LEFT JOIN clients c ON c.id = p.client_id
-    WHERE p.active
-    ORDER BY c.name NULLS FIRST, p.name`);
-  return rows;
-}
+const STATES = {
+  in_progress: { label: 'In Progress', closed: false },
+  changes_requested: { label: 'Changes Requested', closed: false },
+  approved: { label: 'Approved', closed: false },
+  waiting: { label: 'Waiting', closed: false },
+  done: { label: 'Done', closed: true },
+  cancelled: { label: 'Cancelled', closed: true },
+};
 
-function projectLabel(p) {
-  return [p.client_name, p.name || p.project_name].filter(Boolean).join(' · ') + (p.code ? ` (${p.code})` : '');
-}
-
-// Ids of the users whose hours this user may see in reports.
-async function visibleUserIds(user) {
-  if (user.role === 'admin') return null; // everyone
-  if (user.role === 'manager') {
-    const { rows } = await query('SELECT id FROM users WHERE manager_id = $1', [user.id]);
-    return [user.id, ...rows.map((r) => r.id)];
-  }
-  return [user.id];
-}
-
-function canReview(reviewer, sheetUser) {
-  if (reviewer.id === sheetUser.id) return false;
-  if (reviewer.role === 'admin') return true;
-  return reviewer.role === 'manager' && sheetUser.manager_id === reviewer.id;
-}
-
-function csvCell(v) {
-  if (v === null || v === undefined) return '';
-  let s = String(v);
-  if (typeof v !== 'number' && /^[=+\-@\t\r]/.test(s)) s = `'${s}`; // spreadsheet formula injection
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-
-function toCSV(header, rows) {
-  return [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
-}
+const PROJECT_STATUS = {
+  on_track: 'On Track', at_risk: 'At Risk', off_track: 'Off Track', on_hold: 'On Hold', done: 'Done',
+};
 
 module.exports = {
-  parseHours, parseMoney, round2, fmtHours, fmtMoney, toInt, str, getSheet, isLocked,
-  activeProjects, projectLabel, visibleUserIds, canReview, toCSV,
+  parseISO, isDate, today, addDays, addPeriod, daysBetween, weekStart, monthStart, fmtDate, relDay,
+  fmtHours, parseHours, toInt, toIds, str, initials, color, PALETTE, STATES, PROJECT_STATUS,
 };

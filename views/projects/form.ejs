@@ -1,0 +1,56 @@
+<%- include('../partials/header') %>
+<%
+  const tagIds = (project.tags || []).map(function (t) { return typeof t === 'object' ? t.id : Number(t); });
+%>
+<div class="control">
+  <div class="control-left">
+    <div class="crumbs"><a href="/projects">Projects</a><span>/</span><h1><%= project.id ? project.name : 'New project' %></h1></div>
+  </div>
+</div>
+<form method="post" action="<%= project.id ? `/projects/${project.id}` : '/projects' %>" class="sheet">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <input type="hidden" name="back" value="<%= project.id ? `/projects/${project.id}/tasks` : '' %>">
+  <% if (error) { %><p class="err"><%= error %></p><% } %>
+  <input class="title-input" name="name" value="<%= project.name || '' %>" placeholder="e.g. Office Renovation" required autofocus>
+  <div class="fields two">
+    <label>Customer
+      <select name="partner_id"><option value="">—</option>
+        <% partners.forEach(function (c) { %><option value="<%= c.id %>" <%= project.partner_id === c.id ? 'selected' : '' %>><%= c.name %></option><% }) %>
+      </select>
+      <small><a href="/config/customers" target="_blank">Add a customer</a></small>
+    </label>
+    <label>Project manager
+      <select name="manager_id"><option value="">—</option>
+        <% users.forEach(function (u) { %><option value="<%= u.id %>" <%= project.manager_id === u.id ? 'selected' : '' %>><%= u.name %></option><% }) %>
+      </select>
+    </label>
+    <label>Planned dates
+      <span class="range"><input type="date" name="date_start" value="<%= project.date_start || '' %>"><span>→</span><input type="date" name="date_end" value="<%= project.date_end || '' %>"></span>
+    </label>
+    <label>Allocated hours<input name="allocated_hours" value="<%= project.allocated_hours ? fmtHours(project.allocated_hours) : '' %>" placeholder="00:00" inputmode="decimal"></label>
+    <label>Tags
+      <select name="tags" multiple data-picker data-create="1">
+        <% tags.forEach(function (t) { %><option value="<%= t.id %>" data-color="<%= color(t.color) %>" <%= tagIds.includes(t.id) ? 'selected' : '' %>><%= t.name %></option><% }) %>
+      </select>
+    </label>
+    <% if (settings.feat_project_stages) { %>
+    <label>Stage
+      <select name="stage_id">
+        <% projectStages.forEach(function (s) { %><option value="<%= s.id %>" <%= project.stage_id === s.id ? 'selected' : '' %>><%= s.name %></option><% }) %>
+      </select>
+    </label>
+    <% } %>
+    <label>Name of the tasks<input name="task_label" value="<%= project.task_label || 'Tasks' %>" maxlength="40"><small class="muted">For example Tickets or Jobs. Shown on the project card.</small></label>
+    <label>Colour
+      <span class="swatches">
+      <% PALETTE.forEach(function (c, i) { %><label class="swatch" style="--c:<%= c %>"><input type="radio" name="color" value="<%= i %>" <%= Number(project.color) === i ? 'checked' : '' %>><span></span></label><% }) %>
+      </span>
+    </label>
+  </div>
+  <label class="block">Description<textarea name="description" rows="6" placeholder="What is this project about?"><%= project.description || '' %></textarea></label>
+  <div class="actions">
+    <button class="btn primary">Save</button>
+    <a class="btn" href="<%= project.id ? `/projects/${project.id}/tasks` : '/projects' %>">Discard</a>
+  </div>
+</form>
+<%- include('../partials/footer') %>

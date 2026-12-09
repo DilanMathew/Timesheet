@@ -1,34 +1,56 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title><%= title %> · Timesheet</title>
-  <link rel="stylesheet" href="/style.css">
-  <script src="/app.js" defer></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= title ? `${title} · ` : '' %><%= settings ? settings.app_name : 'WorkDesk' %></title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
 </head>
-<body>
+<body data-csrf="<%= csrf %>">
 <% if (user) { %>
 <header class="topbar">
-  <a class="brand" href="/">Timesheet</a>
-  <nav>
-    <a href="/day" class="<%= path.startsWith('/day') ? 'on' : '' %>">Day</a>
-    <a href="/week" class="<%= path.startsWith('/week') ? 'on' : '' %>">Week</a>
-    <% if (user.role !== 'employee') { %><a href="/approvals" class="<%= path.startsWith('/approvals') ? 'on' : '' %>">Approvals</a><% } %>
-    <a href="/reports" class="<%= path.startsWith('/reports') ? 'on' : '' %>">Reports</a>
-    <% if (user.role === 'admin') { %>
-      <a href="/billing" class="<%= path.startsWith('/billing') ? 'on' : '' %>">Billing</a>
-      <a href="/admin/users" class="<%= path.startsWith('/admin') ? 'on' : '' %>">Admin</a>
-    <% } %>
+  <a class="brand" href="/projects"><span class="brand-mark"><%- icon('check') %></span><%= settings.app_name %></a>
+  <nav class="mainnav">
+    <a href="/projects" class="<%= path.startsWith('/projects') ? 'on' : '' %>">Projects</a>
+    <details class="menu">
+      <summary class="<%= path.startsWith('/tasks') ? 'on' : '' %>">Tasks <%- icon('down', 'xs') %></summary>
+      <div class="menu-pop">
+        <a href="/tasks">My Tasks</a>
+        <a href="/tasks?filter=open">All Tasks</a>
+        <a href="/tasks?filter=open&view=kanban&group=assignee">Tasks by Assignee</a>
+        <a href="/tasks?view=analysis&filter=open">Task Analysis</a>
+      </div>
+    </details>
+    <details class="menu">
+      <summary class="<%= path.startsWith('/config') ? 'on' : '' %>">Configuration <%- icon('down', 'xs') %></summary>
+      <div class="menu-pop">
+        <% if (user.role === 'admin') { %><a href="/config/settings">Settings</a><% } %>
+        <a href="/config/customers">Customers</a>
+        <% if (user.role === 'admin') { %>
+          <% if (settings.feat_project_stages) { %><a href="/config/project-stages">Project Stages</a><% } %>
+          <a href="/config/tags">Tags</a>
+          <a href="/config/activity-types">Activity Types</a>
+          <a href="/config/users">Users</a>
+        <% } %>
+      </div>
+    </details>
   </nav>
-  <div class="me">
-    <a href="/account"><%= user.name %></a>
-    <form method="post" action="/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link">Sign out</button></form>
+  <div class="topbar-right">
+    <a class="bell <%= path === '/activities' ? 'on' : '' %>" href="/activities" title="My activities"><%- icon('clock') %><% if (activityCount) { %><span class="badge"><%= activityCount %></span><% } %></a>
+    <details class="menu right">
+      <summary class="me"><%- avatar(user) %><span class="me-name"><%= user.name %></span></summary>
+      <div class="menu-pop">
+        <div class="menu-head"><strong><%= user.name %></strong><small><%= user.email %></small></div>
+        <a href="/account">My account</a>
+        <form method="post" action="/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="linklike">Sign out</button></form>
+      </div>
+    </details>
   </div>
 </header>
 <% } %>
-<% if (demoMode) { %><div class="demobar">Demo mode: sample data only. Don’t enter real information.<% if (user) { %> <form method="post" action="/logout" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link">Switch role</button></form><% } %></div><% } %>
-<main class="<%= typeof wide !== 'undefined' && wide ? 'wide' : '' %>">
-<% flash.forEach(function (f) { %>
-  <div class="flash <%= f.type %>" role="<%= f.type === 'error' ? 'alert' : 'status' %>"><%= f.msg %></div>
-<% }) %>
+<div class="flashes">
+<% (flash || []).forEach(function (f) { %><div class="flash <%= f.type %>" role="status"><%= f.msg %><button class="flash-x" aria-label="Dismiss">&times;</button></div><% }) %>
+</div>
+<main class="<%= typeof mainClass !== 'undefined' ? mainClass : '' %>">

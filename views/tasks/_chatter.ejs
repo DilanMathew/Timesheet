@@ -1,0 +1,102 @@
+<aside class="chatter" id="chatter">
+  <div class="chatter-bar">
+    <button type="button" class="btn primary sm" data-composer="message">Send message</button>
+    <button type="button" class="btn sm" data-composer="note">Log note</button>
+    <button type="button" class="btn sm" data-composer="activity"><%- icon('clock', 'xs') %> Activity</button>
+    <span class="grow"></span>
+    <details class="menu right">
+      <summary class="btn ghost sm" title="Followers"><%- icon('user', 'xs') %> <%= followers.length %></summary>
+      <div class="menu-pop">
+        <div class="menu-head"><strong>Followers</strong></div>
+        <% followers.forEach(function (f) { %>
+          <form method="post" action="/tasks/<%= task.id %>/follow" class="follower"><input type="hidden" name="_csrf" value="<%= csrf %>">
+            <input type="hidden" name="action" value="unfollow"><input type="hidden" name="user_id" value="<%= f.id %>">
+            <%- avatar(f, 'sm') %> <span class="grow"><%= f.name %></span><button class="icon-btn" title="Remove"><%- icon('x', 'xs') %></button></form>
+        <% }) %>
+        <form method="post" action="/tasks/<%= task.id %>/follow" class="follower"><input type="hidden" name="_csrf" value="<%= csrf %>">
+          <select name="user_id"><% users.filter(function (u) { return !followers.some(function (f) { return f.id === u.id; }); }).forEach(function (u) { %><option value="<%= u.id %>"><%= u.name %></option><% }) %></select>
+          <button class="btn sm">Add</button></form>
+      </div>
+    </details>
+    <form method="post" action="/tasks/<%= task.id %>/follow"><input type="hidden" name="_csrf" value="<%= csrf %>">
+      <input type="hidden" name="action" value="<%= isFollower ? 'unfollow' : 'follow' %>">
+      <button class="btn sm <%= isFollower ? 'ghost' : '' %>"><%= isFollower ? 'Following' : 'Follow' %></button></form>
+  </div>
+
+  <form method="post" action="/tasks/<%= task.id %>/messages" class="composer" data-composer-form="message" hidden>
+    <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="kind" value="message">
+    <p class="muted small">To followers of “<%= task.name %>”</p>
+    <textarea name="body" rows="3" placeholder="Write a message…" required></textarea>
+    <div><button class="btn primary sm">Send</button></div>
+  </form>
+  <form method="post" action="/tasks/<%= task.id %>/messages" class="composer note" data-composer-form="note" hidden>
+    <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="kind" value="note">
+    <textarea name="body" rows="3" placeholder="Log an internal note…" required></textarea>
+    <div><button class="btn primary sm">Log</button></div>
+  </form>
+  <form method="post" action="/tasks/<%= task.id %>/activities" class="composer stack" data-composer-form="activity" hidden>
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="fields two">
+      <label>Activity type
+        <select name="type_id" data-activity-type>
+          <% activityTypes.forEach(function (a) { %><option value="<%= a.id %>" data-days="<%= a.default_days %>"><%= a.name %></option><% }) %>
+        </select>
+      </label>
+      <label>Due date<input type="date" name="due_date" value="<%= addDays(today(), activityTypes[0] ? activityTypes[0].default_days : 0) %>" required data-due></label>
+      <label>Summary<input name="summary" placeholder="e.g. Discuss the proposal"></label>
+      <label>Assigned to
+        <select name="user_id"><% users.forEach(function (u) { %><option value="<%= u.id %>" <%= u.id === user.id ? 'selected' : '' %>><%= u.name %></option><% }) %></select>
+      </label>
+    </div>
+    <label>Note<textarea name="note" rows="2" placeholder="Log a note…"></textarea></label>
+    <div><button class="btn primary sm">Schedule</button></div>
+  </form>
+
+  <% if (activities.length) { %>
+  <div class="planned">
+    <div class="sep"><span>Planned activities</span></div>
+    <% activities.forEach(function (a) { const st = activityStatus(a.due_date); %>
+      <div class="activity">
+        <span class="act-ic <%= st %>"><%- icon(a.icon) %></span>
+        <div class="grow">
+          <div><strong class="<%= st %>-text"><%= st === 'overdue' ? `${-daysBetween(today(), a.due_date)} days overdue` : st === 'today' ? 'Today' : relDay(a.due_date) %>:</strong>
+            <%= a.type_name %><%= a.summary ? ` · ${a.summary}` : '' %> <span class="muted small">for <%= a.user_name %></span></div>
+          <% if (a.note) { %><div class="muted small"><%= a.note %></div><% } %>
+          <form method="post" action="/activities/<%= a.id %>" class="act-actions">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <details class="inline-details"><summary class="linklike"><%- icon('check', 'xs') %> Mark done</summary>
+              <input name="feedback" placeholder="Feedback (optional)"><button class="btn sm primary" name="action" value="done">Done</button>
+            </details>
+            <button class="linklike danger" name="action" value="cancel"><%- icon('x', 'xs') %> Cancel</button>
+          </form>
+        </div>
+      </div>
+    <% }) %>
+  </div>
+  <% } %>
+
+  <div class="thread">
+    <% let lastDay = null; messages.forEach(function (m) {
+      const day = new Date(m.created_at).toDateString();
+      if (day !== lastDay) { lastDay = day; %>
+        <div class="sep"><span><%= day === new Date().toDateString() ? 'Today' : new Date(m.created_at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) %></span></div>
+    <% } %>
+      <div class="msg kind-<%= m.kind %>">
+        <%- avatar({ name: m.author_name || 'System', color: m.author_color }, 'sm') %>
+        <div class="grow">
+          <div class="msg-head"><strong><%= m.author_name || 'System' %></strong> <span class="muted small" title="<%= new Date(m.created_at).toLocaleString('en-GB') %>"><%= timeAgo(m.created_at) %></span>
+            <% if (m.kind === 'note') { %><span class="pill">Note</span><% } else if (m.kind === 'activity') { %><span class="pill ok">Activity</span><% } %></div>
+          <% if (m.kind === 'tracking') { %>
+            <ul class="tracking">
+              <% (m.tracking || []).forEach(function (c) { %>
+                <li><span class="muted"><%= c.old || 'None' %></span> <%- icon('arrow', 'xs') %> <strong><%= c.new || 'None' %></strong> <span class="muted small">(<%= c.field %>)</span></li>
+              <% }) %>
+            </ul>
+          <% } else { %>
+            <div class="rich msg-body"><%- rich(m.body) %></div>
+          <% } %>
+        </div>
+      </div>
+    <% }) %>
+  </div>
+</aside>

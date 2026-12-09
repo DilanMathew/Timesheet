@@ -1,0 +1,56 @@
+<%- include('../partials/header', { mainClass: view === 'kanban' ? 'wide' : '' }) %>
+<%
+  const defGroup = project ? 'stage' : 'project';
+  const here = { view: view === (project ? 'kanban' : 'list') ? null : view, filter: filters.length ? filters : (project ? null : 'none'), q: q || null, group: group === defGroup ? null : group, month: (view === 'calendar' || view === 'timeline') ? month : null };
+  const views = [['kanban', 'Kanban'], ['list', 'List'], ['calendar', 'Calendar'], ['timeline', 'Timeline'], ['analysis', 'Analysis']];
+  const iconFor = { kanban: 'kanban', list: 'list', calendar: 'calendar', timeline: 'timeline', analysis: 'chart' };
+  function toggle(f) { const s = new Set(filters); s.has(f) ? s.delete(f) : s.add(f); return [...s].length ? [...s] : (project ? null : 'none'); }
+  const groupChoices = Object.entries(GROUPS).filter(function ([k]) { return project ? k !== 'project' : k !== 'stage'; });
+%>
+<% if (project) { %>
+  <%- include('../partials/project-tabs', { active: 'tasks' }) %>
+<% } %>
+<div class="control">
+  <div class="control-left">
+    <% if (!project) { %><div class="crumbs"><h1><%= filters.includes('my') ? 'My Tasks' : 'All Tasks' %></h1></div><% } %>
+    <% if (project) { %><a class="btn primary" href="/tasks/new?project=<%= project.id %>"><%- icon('plus') %> New</a><% } %>
+  </div>
+  <form class="search" method="get" action="<%= base %>">
+    <% if (here.view) { %><input type="hidden" name="view" value="<%= view %>"><% } %>
+    <% if (here.group) { %><input type="hidden" name="group" value="<%= group %>"><% } %>
+    <% if (here.month) { %><input type="hidden" name="month" value="<%= month %>"><% } %>
+    <% if (!filters.length && !project) { %><input type="hidden" name="filter" value="none"><% } %>
+    <% filters.forEach(function (f) { %>
+      <input type="hidden" name="filter" value="<%= f %>">
+      <span class="facet"><%= FILTERS[f].label %><a href="<%= url(base, here, { filter: toggle(f) }) %>" aria-label="Remove">&times;</a></span>
+    <% }) %>
+    <% if (here.group) { %><span class="facet group"><%- icon('list', 'xs') %> <%= GROUPS[group] %><a href="<%= url(base, here, { group: null }) %>" aria-label="Remove">&times;</a></span><% } %>
+    <%- icon('search') %><input name="q" value="<%= q %>" placeholder="Search tasks, tags, people…">
+    <details class="menu right">
+      <summary class="btn ghost" title="Filters and grouping"><%- icon('down') %></summary>
+      <div class="menu-pop wide two-col">
+        <div>
+          <div class="menu-head"><strong>Filters</strong></div>
+          <% for (const [k, f] of Object.entries(FILTERS)) { if (k === 'blocked' && !settings.feat_dependencies) continue; %>
+            <a class="<%= filters.includes(k) ? 'checked' : '' %>" href="<%= url(base, here, { filter: toggle(k) }) %>"><%= f.label %></a>
+          <% } %>
+        </div>
+        <div>
+          <div class="menu-head"><strong>Group by</strong></div>
+          <% groupChoices.forEach(function ([k, label]) { %>
+            <a class="<%= group === k ? 'checked' : '' %>" href="<%= url(base, here, { group: k === defGroup ? null : k }) %>"><%= label %></a>
+          <% }) %>
+        </div>
+      </div>
+    </details>
+  </form>
+  <div class="control-right">
+    <div class="switcher">
+      <% views.forEach(function ([v, label]) { %>
+        <a class="<%= view === v ? 'on' : '' %>" title="<%= label %>" href="<%= url(base, here, { view: v === (project ? 'kanban' : 'list') ? null : v, month: (v === 'calendar' || v === 'timeline') ? here.month : null }) %>"><%- icon(iconFor[v]) %></a>
+      <% }) %>
+    </div>
+  </div>
+</div>
+<%- include(`_${view}`) %>
+<%- include('../partials/footer') %>

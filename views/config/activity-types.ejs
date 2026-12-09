@@ -1,0 +1,31 @@
+<%- include('../partials/header') %>
+<% const icons = [['todo', 'To-do'], ['call', 'Phone'], ['email', 'Email'], ['meeting', 'Meeting'], ['upload', 'Upload']]; %>
+<div class="control"><div class="control-left"><div class="crumbs"><a href="/config/settings">Configuration</a><span>/</span><h1>Activity types</h1></div></div></div>
+<div class="card table-wrap narrow">
+<table class="grid">
+  <thead><tr><th class="w1"></th><th>Name</th><th>Icon</th><th>Due after (days)</th><th class="num">Used</th><th></th></tr></thead>
+  <tbody>
+  <% rows.forEach(function (a) { %>
+    <tr>
+      <td><span class="act-ic planned"><%- icon(a.icon) %></span></td>
+      <td><input form="at<%= a.id %>" name="name" value="<%= a.name %>" required></td>
+      <td><select form="at<%= a.id %>" name="icon"><% icons.forEach(function ([k, l]) { %><option value="<%= k %>" <%= a.icon === k ? 'selected' : '' %>><%= l %></option><% }) %></select></td>
+      <td><input form="at<%= a.id %>" name="default_days" type="number" min="0" max="365" value="<%= a.default_days %>" class="tiny"></td>
+      <td class="num"><%= a.used %></td>
+      <td class="nowrap num">
+        <form id="at<%= a.id %>" method="post" action="/config/activity-types" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="id" value="<%= a.id %>"><button class="btn sm">Save</button></form>
+        <% if (!a.used) { %><form method="post" action="/config/activity-types/<%= a.id %>/delete" class="inline" data-confirm="Delete “<%= a.name %>”?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="icon-btn" title="Delete"><%- icon('trash') %></button></form><% } %>
+      </td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table>
+<form method="post" action="/config/activity-types" class="inline-form pad">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <input name="name" placeholder="New type, e.g. Site visit" required>
+  <select name="icon"><% icons.forEach(function ([k, l]) { %><option value="<%= k %>"><%= l %></option><% }) %></select>
+  <input name="default_days" type="number" min="0" max="365" value="3" class="tiny" title="Due after (days)">
+  <button class="btn primary sm">Add type</button>
+</form>
+</div>
+<%- include('../partials/footer') %>

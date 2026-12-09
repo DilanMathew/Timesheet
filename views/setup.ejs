@@ -1,15 +1,19 @@
-<%- include('partials/header') %>
-<section class="auth card">
-  <h1>Set up Timesheet</h1>
-  <p class="muted">Create the first administrator account. This page disappears once it exists.</p>
-  <% if (error) { %><div class="flash error" role="alert"><%= error %></div><% } %>
-  <form method="post" action="/setup" class="stack">
-    <%- include('partials/csrf') %>
-    <% if (needsToken) { %><label>Setup token <input name="token" required></label><% } %>
-    <label>Your name <input name="name" value="<%= values.name || '' %>" required></label>
-    <label>Email <input type="email" name="email" value="<%= values.email || '' %>" required autocomplete="username"></label>
-    <label>Password <input type="password" name="password" minlength="8" required autocomplete="new-password"></label>
-    <button class="primary">Create admin account</button>
-  </form>
+<%- include('partials/header', { mainClass: 'bare' }) %>
+<section class="auth">
+  <div class="auth-card">
+    <div class="auth-brand"><span class="brand-mark"><%- icon('check') %></span>WorkDesk</div>
+    <h1>Set up your workspace</h1>
+    <p class="muted">Create the administrator account. You can add your team afterwards.</p>
+    <% if (error) { %><p class="err"><%= error %></p><% } %>
+    <form method="post" action="/setup" class="stack">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <% if (needToken) { %><label>Setup token<input name="token" required autocomplete="off"><small class="muted">The token you were given with the link.</small></label><% } %>
+      <label>Company name<input name="company" value="<%= form.company || '' %>" placeholder="WorkDesk"></label>
+      <label>Your name<input name="name" value="<%= form.name || '' %>" required></label>
+      <label>Email<input type="email" name="email" value="<%= form.email || '' %>" required autocomplete="username"></label>
+      <label>Password<input type="password" name="password" minlength="8" required autocomplete="new-password"><small class="muted">At least 8 characters.</small></label>
+      <button class="btn primary wide">Create workspace</button>
+    </form>
+  </div>
 </section>
 <%- include('partials/footer') %>

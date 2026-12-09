@@ -1,0 +1,28 @@
+<%- include('../partials/header') %>
+<div class="control"><div class="control-left"><div class="crumbs"><a href="/config/settings">Configuration</a><span>/</span><h1>Tags</h1></div></div></div>
+<div class="card table-wrap narrow">
+<table class="grid">
+  <thead><tr><th>Tag</th><th>Name</th><th>Colour</th><th class="num">Tasks</th><th></th></tr></thead>
+  <tbody>
+  <% rows.forEach(function (g) { %>
+    <tr>
+      <td><%- tagChip(g) %></td>
+      <td><input form="tg<%= g.id %>" name="name" value="<%= g.name %>" required maxlength="50"></td>
+      <td><select form="tg<%= g.id %>" name="color"><% PALETTE.forEach(function (c, i) { %><option value="<%= i %>" <%= g.color === i ? 'selected' : '' %> style="color:<%= c %>">● Colour <%= i + 1 %></option><% }) %></select></td>
+      <td class="num"><%= g.tasks %></td>
+      <td class="nowrap num">
+        <form id="tg<%= g.id %>" method="post" action="/config/tags" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="id" value="<%= g.id %>"><button class="btn sm">Save</button></form>
+        <form method="post" action="/config/tags/<%= g.id %>/delete" class="inline" data-confirm="Delete tag “<%= g.name %>”? It is removed from all tasks and projects."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="icon-btn" title="Delete"><%- icon('trash') %></button></form>
+      </td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table>
+<form method="post" action="/config/tags" class="inline-form pad">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <input name="name" placeholder="New tag" required maxlength="50">
+  <select name="color"><% PALETTE.forEach(function (c, i) { %><option value="<%= i %>" style="color:<%= c %>">● Colour <%= i + 1 %></option><% }) %></select>
+  <button class="btn primary sm">Add tag</button>
+</form>
+</div>
+<%- include('../partials/footer') %>

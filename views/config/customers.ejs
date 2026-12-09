@@ -1,0 +1,35 @@
+<%- include('../partials/header') %>
+<div class="control"><div class="control-left"><div class="crumbs"><h1>Customers</h1></div></div></div>
+<div class="split">
+<div class="split-main card table-wrap">
+<% if (!rows.length) { %><div class="empty small"><p>No customers yet. Add one on the right, then pick it on a project.</p></div><% } else { %>
+<table class="grid">
+  <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th class="num">Projects</th><th></th></tr></thead>
+  <tbody>
+  <% rows.forEach(function (c) { %>
+    <tr class="<%= edit === c.id ? 'selected' : '' %>">
+      <td><strong><%= c.name %></strong><% if (c.address) { %><div class="muted small"><%= c.address %></div><% } %></td>
+      <td><%= c.email || '' %></td><td><%= c.phone || '' %></td><td class="num"><%= c.projects %></td>
+      <td class="nowrap num"><a class="btn sm" href="/config/customers?edit=<%= c.id %>">Edit</a>
+        <form method="post" action="/config/customers/<%= c.id %>/delete" class="inline" data-confirm="Delete “<%= c.name %>”?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="icon-btn" title="Delete"><%- icon('trash') %></button></form></td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table>
+<% } %>
+</div>
+<% const c = rows.find(function (r) { return r.id === edit; }) || {}; %>
+<aside class="split-side">
+  <form method="post" action="/config/customers" class="card pad stack">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <h3><%= c.id ? 'Edit customer' : 'New customer' %></h3>
+    <% if (c.id) { %><input type="hidden" name="id" value="<%= c.id %>"><% } %>
+    <label>Name<input name="name" value="<%= c.name || '' %>" required></label>
+    <label>Email<input type="email" name="email" value="<%= c.email || '' %>"></label>
+    <label>Phone<input name="phone" value="<%= c.phone || '' %>"></label>
+    <label>Address<textarea name="address" rows="3"><%= c.address || '' %></textarea></label>
+    <div><button class="btn primary">Save</button> <% if (c.id) { %><a class="btn" href="/config/customers">Cancel</a><% } %></div>
+  </form>
+</aside>
+</div>
+<%- include('../partials/footer') %>

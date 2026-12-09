@@ -1,0 +1,36 @@
+<%
+  const ck = checklistProgress(t.description);
+  const act = activityStatus(t.next_activity);
+%>
+<article class="tcard state-<%= t.display_state %> <%= t.closed ? 'closed' : '' %>" data-id="<%= t.id %>" data-state="<%= t.display_state %>" <%= drag ? 'draggable=true' : '' %>>
+  <div class="tcard-top">
+    <a class="tcard-name" href="/tasks/<%= t.id %>"><%= t.name %></a>
+    <button class="star <%= t.priority ? 'on' : '' %>" data-star="<%= t.id %>" title="Starred"><%- icon('star') %></button>
+  </div>
+  <% if (!project || t.parent_name || t.partner_name) { %>
+    <div class="muted small ellipsis"><%= [!project ? t.project_name : null, t.parent_name ? `↳ ${t.parent_name}` : null].filter(Boolean).join(' · ') %></div>
+  <% } %>
+  <% if (t.tags.length) { %><div class="tags"><% t.tags.forEach(function (g) { %><%- tagChip(g) %><% }) %></div><% } %>
+  <div class="tcard-meta">
+    <% if (t.deadline) { %><span class="<%= t.late ? 'late' : (t.deadline === today() ? 'soon' : '') %>" title="Deadline <%= fmtDate(t.deadline) %>"><%- icon('calendar', 'xs') %> <%= relDay(t.deadline) %></span><% } %>
+    <% if (t.milestone_name && settings.feat_milestones) { %><span title="Milestone"><%- icon('flag', 'xs') %> <%= t.milestone_name %></span><% } %>
+    <% if (t.sub_total) { %><span title="Sub-tasks done"><%- icon('subtask', 'xs') %> <%= t.sub_closed %>/<%= t.sub_total %></span><% } %>
+    <% if (ck.total) { %><span title="Checklist"><%- icon('todo', 'xs') %> <%= ck.done %>/<%= ck.total %></span><% } %>
+    <% if (t.allocated_hours) { %><span title="Allocated time"><%- icon('clock', 'xs') %> <%= fmtHours(t.allocated_hours) %></span><% } %>
+  </div>
+  <div class="tcard-foot">
+    <a class="act <%= act || 'none' %>" href="/tasks/<%= t.id %>#chatter" title="<%= t.activity_count ? `${t.activity_count} activit${t.activity_count === 1 ? 'y' : 'ies'}, next ${fmtDate(t.next_activity)}` : 'Schedule an activity' %>"><%- icon('clock') %></a>
+    <% if (t.recurrence_id && settings.feat_recurring) { %><span class="muted" title="Recurring"><%- icon('repeat', 'xs') %></span><% } %>
+    <% if (t.display_state === 'waiting') { %><span class="muted" title="Waiting on another task"><%- icon('lock', 'xs') %></span><% } %>
+    <span class="grow"></span>
+    <%- avatars(t.assignees) %>
+    <details class="menu right state-menu">
+      <summary title="<%= STATES[t.display_state].label %>" data-state-ic="<%= t.id %>"><%- stateIcon(t.display_state) %></summary>
+      <div class="menu-pop">
+        <% for (const [k, s] of Object.entries(STATES)) { if (k === 'waiting') continue; %>
+          <button class="linklike" data-set-state="<%= k %>" data-task="<%= t.id %>"><%- stateIcon(k) %> <%= s.label %></button>
+        <% } %>
+      </div>
+    </details>
+  </div>
+</article>

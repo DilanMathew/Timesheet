@@ -1,0 +1,31 @@
+<%
+  const days = [];
+  for (let d = range.gridStart; d <= range.gridEnd; d = addDays(d, 1)) days.push(d);
+  const byDay = {};
+  const undated = [];
+  tasks.forEach(function (t) {
+    const d = t.deadline || t.date_end || t.date_start;
+    if (d) (byDay[d] = byDay[d] || []).push(t); else undated.push(t);
+  });
+  const monthName = fmtDate(range.first, { month: 'long', year: 'numeric' });
+%>
+<div class="cal-head">
+  <a class="btn sm" href="<%= url(base, query, { month: prevMonth }) %>"><%- icon('back') %></a>
+  <a class="btn sm" href="<%= url(base, query, { month: today().slice(0, 7) }) %>">Today</a>
+  <a class="btn sm" href="<%= url(base, query, { month: nextMonth }) %>"><%- icon('arrow') %></a>
+  <h2><%= monthName %></h2>
+  <span class="muted small">Tasks sit on their deadline. Drag one to another day to move its deadline.</span>
+</div>
+<div class="calendar card">
+  <% ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach(function (w) { %><div class="cal-wd"><%= w %></div><% }) %>
+  <% days.forEach(function (d) { %>
+    <div class="cal-day <%= d.slice(0, 7) !== month ? 'other' : '' %> <%= d === today() ? 'today' : '' %>" data-day="<%= d %>">
+      <div class="cal-num"><%= Number(d.slice(8)) %></div>
+      <% (byDay[d] || []).forEach(function (t) { %>
+        <a class="cal-task state-<%= t.display_state %> <%= t.closed ? 'closed' : '' %>" href="/tasks/<%= t.id %>" draggable="true" data-id="<%= t.id %>" style="--c:<%= STATE_COLORS[t.display_state] %>" title="<%= t.name %><%= project ? '' : ` · ${t.project_name}` %>">
+          <%= t.name %>
+        </a>
+      <% }) %>
+    </div>
+  <% }) %>
+</div>

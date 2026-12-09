@@ -2,25 +2,20 @@ const fs = require('fs');
 const path = require('path');
 const { Pool, types } = require('pg');
 
-// Return DATE columns as 'YYYY-MM-DD' strings and NUMERIC as JS numbers.
+// DATE as 'YYYY-MM-DD' strings, NUMERIC and bigint as JS numbers.
 types.setTypeParser(1082, (v) => v);
 types.setTypeParser(1700, (v) => (v === null ? null : parseFloat(v)));
-types.setTypeParser(20, (v) => parseInt(v, 10)); // bigint from count()
+types.setTypeParser(20, (v) => parseInt(v, 10));
 
-const connectionString = process.env.DATABASE_URL;
-if (!connectionString) {
-  throw new Error('DATABASE_URL is not set. See README.md.');
-}
+if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set. See README.md.');
 
 const pool = new Pool({
-  connectionString,
+  connectionString: process.env.DATABASE_URL,
   ssl: process.env.PGSSLMODE === 'require' ? { rejectUnauthorized: false } : undefined,
   max: Number(process.env.PG_POOL_MAX || 10),
 });
 
-function query(text, params) {
-  return pool.query(text, params);
-}
+const query = (text, params) => pool.query(text, params);
 
 async function transaction(fn) {
   const client = await pool.connect();
@@ -38,8 +33,7 @@ async function transaction(fn) {
 }
 
 async function migrate() {
-  const sql = fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
-  await pool.query(sql);
+  await pool.query(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
 }
 
 module.exports = { pool, query, transaction, migrate };

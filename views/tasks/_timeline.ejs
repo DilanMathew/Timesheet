@@ -1,0 +1,47 @@
+<%
+  const days = [];
+  for (let d = range.first; d <= range.last; d = addDays(d, 1)) days.push(d);
+  const n = days.length;
+  const col = function (d) { return Math.min(n, Math.max(1, daysBetween(range.first, d) + 1)); };
+  const monthName = fmtDate(range.first, { month: 'long', year: 'numeric' });
+%>
+<div class="cal-head">
+  <a class="btn sm" href="<%= url(base, query, { month: prevMonth }) %>"><%- icon('back') %></a>
+  <a class="btn sm" href="<%= url(base, query, { month: today().slice(0, 7) }) %>">Today</a>
+  <a class="btn sm" href="<%= url(base, query, { month: nextMonth }) %>"><%- icon('arrow') %></a>
+  <h2><%= monthName %></h2>
+  <span class="muted small">Bars run from the planned start to the planned end (or the deadline).</span>
+</div>
+<% if (!tasks.length) { %>
+  <div class="empty small"><p>No tasks are planned in <%= monthName %>. Give tasks planned dates or a deadline to see them here.</p></div>
+<% } else { %>
+<div class="timeline card" style="--days:<%= n %>">
+  <div class="tl-row tl-head">
+    <div class="tl-label"><%= GROUPS[group] %></div>
+    <div class="tl-track">
+      <% days.forEach(function (d) { const wd = (new Date(d + 'T00:00:00Z')).getUTCDay(); %>
+        <div class="tl-day <%= wd === 0 || wd === 6 ? 'we' : '' %> <%= d === today() ? 'today' : '' %>"><%= Number(d.slice(8)) %></div>
+      <% }) %>
+    </div>
+  </div>
+  <% groups.forEach(function (g) { %>
+    <div class="tl-group"><%= g.label %> <span class="muted">(<%= g.rows.length %>)</span></div>
+    <% g.rows.forEach(function (t) {
+      const s = t.date_start || t.deadline || t.date_end;
+      const e = t.date_end || t.deadline || t.date_start;
+      const a = col(s), b = col(e < s ? s : e);
+      const cutL = s < range.first, cutR = e > range.last;
+    %>
+      <div class="tl-row">
+        <div class="tl-label ellipsis"><a href="/tasks/<%= t.id %>"><%= t.name %></a></div>
+        <div class="tl-track">
+          <% days.forEach(function (d) { const wd = (new Date(d + 'T00:00:00Z')).getUTCDay(); %><div class="tl-cell <%= wd === 0 || wd === 6 ? 'we' : '' %> <%= d === today() ? 'today' : '' %>"></div><% }) %>
+          <a class="tl-bar <%= t.closed ? 'closed' : '' %> <%= cutL ? 'cut-l' : '' %> <%= cutR ? 'cut-r' : '' %>" href="/tasks/<%= t.id %>"
+             style="grid-column:<%= a %> / <%= b + 1 %>;--c:<%= STATE_COLORS[t.display_state] %>"
+             title="<%= t.name %> · <%= fmtDate(s) %> → <%= fmtDate(e) %>"><%- avatars(t.assignees, 2) %><span class="ellipsis"><%= t.name %></span></a>
+        </div>
+      </div>
+    <% }) %>
+  <% }) %>
+</div>
+<% } %>

@@ -1,0 +1,39 @@
+<%- include('../partials/header') %>
+<div class="control"><div class="control-left"><div class="crumbs"><a href="/config/settings">Configuration</a><span>/</span><h1>Users</h1></div></div></div>
+<div class="split">
+<div class="split-main card table-wrap">
+<table class="grid">
+  <thead><tr><th>Name</th><th>Email</th><th>Role</th><th class="num">Open tasks</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  <% rows.forEach(function (u) { %>
+    <tr class="<%= u.active ? '' : 'closed' %> <%= edit === u.id ? 'selected' : '' %>">
+      <td><%- avatar(u, 'sm') %> <strong><%= u.name %></strong></td>
+      <td><%= u.email %></td>
+      <td><%= u.role === 'admin' ? 'Administrator' : 'User' %></td>
+      <td class="num"><%= u.open_tasks %></td>
+      <td><%= u.active ? 'Active' : 'Deactivated' %></td>
+      <td class="nowrap num"><a class="btn sm" href="/config/users?edit=<%= u.id %>">Edit</a>
+        <% if (u.id !== user.id) { %><form method="post" action="/config/users/<%= u.id %>/toggle" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn sm ghost"><%= u.active ? 'Deactivate' : 'Reactivate' %></button></form><% } %></td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table>
+</div>
+<% const e = rows.find(function (r) { return r.id === edit; }) || {}; %>
+<aside class="split-side">
+  <form method="post" action="/config/users" class="card pad stack">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <h3><%= e.id ? `Edit ${e.name}` : 'Add a user' %></h3>
+    <% if (e.id) { %><input type="hidden" name="id" value="<%= e.id %>"><% } %>
+    <label>Name<input name="name" value="<%= e.name || '' %>" required></label>
+    <label>Email<input type="email" name="email" value="<%= e.email || '' %>" required autocomplete="off"></label>
+    <label>Role
+      <select name="role"><option value="user">User — projects and tasks</option><option value="admin" <%= e.role === 'admin' ? 'selected' : '' %>>Administrator — also settings and users</option></select>
+    </label>
+    <label><%= e.id ? 'New password' : 'Password' %><input type="password" name="password" minlength="8" <%= e.id ? '' : 'required' %> autocomplete="new-password">
+      <small class="muted"><%= e.id ? 'Leave empty to keep the current password.' : 'At least 8 characters. Share it with them; they can change it under My account.' %></small></label>
+    <div><button class="btn primary">Save</button> <% if (e.id) { %><a class="btn" href="/config/users">Cancel</a><% } %></div>
+  </form>
+</aside>
+</div>
+<%- include('../partials/footer') %>

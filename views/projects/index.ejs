@@ -1,0 +1,130 @@
+<%- include('../partials/header') %>
+<%
+  const filterLabels = { '': 'All projects', my: 'My projects', favorites: 'Favourites', followed: 'Followed', archived: 'Archived' };
+  const here = { view, filter, q };
+  const useStages = settings.feat_project_stages && stages.length && view === 'kanban' && filter !== 'archived';
+%>
+<div class="control">
+  <div class="control-left">
+    <div class="crumbs"><h1>Projects</h1></div>
+    <a class="btn primary" href="/projects/new"><%- icon('plus') %> New</a>
+  </div>
+  <form class="search" method="get" action="/projects">
+    <input type="hidden" name="view" value="<%= view %>">
+    <% if (filter) { %><span class="facet"><%= filterLabels[filter] %><a href="<%= url('/projects', here, { filter: null }) %>" aria-label="Remove filter">&times;</a></span><% } %>
+    <%- icon('search') %><input name="q" value="<%= q %>" placeholder="Search projects, customers, managers…">
+    <% if (filter) { %><input type="hidden" name="filter" value="<%= filter %>"><% } %>
+    <details class="menu right">
+      <summary class="btn ghost" title="Filters"><%- icon('down') %></summary>
+      <div class="menu-pop">
+        <div class="menu-head"><strong>Filters</strong></div>
+        <% for (const [k, label] of Object.entries(filterLabels)) { %>
+          <a class="<%= filter === k ? 'checked' : '' %>" href="<%= url('/projects', here, { filter: k || null }) %>"><%= label %></a>
+        <% } %>
+      </div>
+    </details>
+  </form>
+  <div class="control-right">
+    <div class="switcher">
+      <a class="<%= view === 'kanban' ? 'on' : '' %>" href="<%= url('/projects', here, { view: null }) %>" title="Kanban"><%- icon('kanban') %></a>
+      <a class="<%= view === 'list' ? 'on' : '' %>" href="<%= url('/projects', here, { view: 'list' }) %>" title="List"><%- icon('list') %></a>
+    </div>
+  </div>
+</div>
+
+<% if (!projects.length) { %>
+  <div class="empty">
+    <div class="empty-ic"><%- icon('folder') %></div>
+    <% if (q || filter) { %>
+      <h2>No projects match</h2><p><a href="/projects">Clear the search and filters</a></p>
+    <% } else { %>
+      <h2>Create your first project</h2>
+      <p>Projects hold your tasks. Each one gets its own board with stages you can rename.</p>
+      <p><a class="btn primary" href="/projects/new"><%- icon('plus') %> New project</a></p>
+      <form method="post" action="/projects/sample"><input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button class="linklike">or load a sample project to look around</button></form>
+    <% } %>
+  </div>
+<% } else if (view === 'list') { %>
+  <div class="card table-wrap">
+  <table class="grid">
+    <thead><tr><th></th><th>Name</th><th>Customer</th><th>Manager</th><th>Dates</th><th>Tasks</th><th>Allocated</th><th>Status</th><% if (settings.feat_project_stages) { %><th>Stage</th><% } %><th></th></tr></thead>
+    <tbody>
+    <% projects.forEach(function (p) { %>
+      <tr>
+        <td><button class="star <%= p.favorite ? 'on' : '' %>" data-fav="<%= p.id %>" title="Favourite"><%- icon('star') %></button></td>
+        <td><a href="/projects/<%= p.id %>/tasks"><strong><%= p.name %></strong></a> <% p.tags.forEach(function (t) { %><%- tagChip(t) %><% }) %></td>
+        <td><%= p.partner_name || '' %></td>
+        <td><% if (p.manager) { %><%- avatar(p.manager, 'sm') %> <%= p.manager.name %><% } %></td>
+        <td class="nowrap"><%= p.date_start ? fmtDate(p.date_start) : '' %><%= p.date_end ? ` → ${fmtDate(p.date_end)}` : '' %></td>
+        <td><a href="/projects/<%= p.id %>/tasks"><%= p.open_tasks %> <%= p.task_label %></a></td>
+        <td><%= p.allocated_hours ? fmtHours(p.allocated_hours) : '' %></td>
+        <td><% if (p.status) { %><span class="status-dot" style="--c:<%= STATUS_COLORS[p.status] %>"></span><%= PROJECT_STATUS[p.status] %><% } %></td>
+        <% if (settings.feat_project_stages) { %><td><%= p.stage_name || '' %></td><% } %>
+        <td class="nowrap"><a class="btn ghost sm" href="/projects/<%= p.id %>/edit">Edit</a></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+<% } else { %>
+  <%
+    const columns = useStages
+      ? stages.map(function (s) { return { stage: s, items: projects.filter(function (p) { return p.stage_id === s.id; }) }; })
+      : [{ stage: null, items: projects }];
+    if (useStages) {
+      const loose = projects.filter(function (p) { return !stages.some(function (s) { return s.id === p.stage_id; }); });
+      if (loose.length) columns.unshift({ stage: { id: 0, name: 'No stage' }, items: loose });
+    }
+  %>
+  <div class="<%= useStages ? 'board' : 'cards' %>" data-board="projects">
+  <% columns.forEach(function (col) { %>
+    <% if (useStages) { %>
+    <section class="col <%= col.stage.fold ? 'folded' : '' %>" data-stage="<%= col.stage.id %>">
+      <header class="col-head"><h3><%= col.stage.name %></h3><span class="count"><%= col.items.length %></span>
+        <a class="icon-btn" href="/projects/new?stage=<%= col.stage.id %>" title="New project in this stage"><%- icon('plus') %></a></header>
+      <div class="col-body" data-drop>
+    <% } %>
+    <% col.items.forEach(function (p) { %>
+      <article class="pcard" draggable="<%= useStages ? 'true' : 'false' %>" data-id="<%= p.id %>" style="--accent:<%= color(p.color) %>">
+        <div class="pcard-top">
+          <button class="star <%= p.favorite ? 'on' : '' %>" data-fav="<%= p.id %>" title="Favourite"><%- icon('star') %></button>
+          <a class="pcard-name" href="/projects/<%= p.id %>/tasks"><%= p.name %></a>
+          <details class="menu right cardmenu">
+            <summary class="icon-btn" title="Options"><%- icon('dots') %></summary>
+            <div class="menu-pop">
+              <a href="/projects/<%= p.id %>/tasks"><%- icon('kanban') %> <%= p.task_label %></a>
+              <a href="/projects/<%= p.id %>/updates"><%- icon('update') %> Updates &amp; milestones</a>
+              <a href="/projects/<%= p.id %>/edit"><%- icon('edit') %> Settings</a>
+              <a href="/projects/<%= p.id %>/updates#share"><%- icon('share') %> Share</a>
+              <form method="post" action="/projects/<%= p.id %>/archive"><input type="hidden" name="_csrf" value="<%= csrf %>">
+                <button class="linklike"><%- icon('archive') %> <%= p.active ? 'Archive' : 'Restore' %></button></form>
+              <form method="post" action="/projects/<%= p.id %>/delete" data-confirm="Delete “<%= p.name %>” and all its tasks? This cannot be undone.">
+                <input type="hidden" name="_csrf" value="<%= csrf %>"><button class="linklike danger"><%- icon('trash') %> Delete</button></form>
+            </div>
+          </details>
+        </div>
+        <% if (p.partner_name) { %><div class="muted small"><%= p.partner_name %></div><% } %>
+        <% if (p.tags.length) { %><div class="tags"><% p.tags.forEach(function (t) { %><%- tagChip(t) %><% }) %></div><% } %>
+        <% if (p.date_start || p.date_end) { %><div class="muted small"><%- icon('calendar', 'xs') %> <%= p.date_start ? fmtDate(p.date_start, { day: 'numeric', month: 'short' }) : '…' %> → <%= p.date_end ? fmtDate(p.date_end, { day: 'numeric', month: 'short' }) : '…' %></div><% } %>
+        <% if (p.next_milestone) { %><div class="muted small"><%- icon('flag', 'xs') %> <%= p.next_milestone.name %><%= p.next_milestone.deadline ? ` · ${relDay(p.next_milestone.deadline)}` : '' %></div><% } %>
+        <div class="pcard-foot">
+          <a class="btn tint sm" href="/projects/<%= p.id %>/tasks"><%= p.open_tasks %> <%= p.task_label %></a>
+          <span class="grow"></span>
+          <details class="menu right status-menu">
+            <summary title="Status: <%= p.status ? PROJECT_STATUS[p.status] : 'Not set' %>"><span class="status-dot big" style="--c:<%= p.status ? STATUS_COLORS[p.status] : '#cbd5e1' %>" data-status-dot="<%= p.id %>"></span></summary>
+            <div class="menu-pop">
+              <% for (const [k, label] of Object.entries(PROJECT_STATUS)) { %>
+                <button class="linklike" data-status="<%= k %>" data-project="<%= p.id %>"><span class="status-dot" style="--c:<%= STATUS_COLORS[k] %>"></span> <%= label %></button>
+              <% } %>
+            </div>
+          </details>
+          <%- p.manager ? avatar(p.manager, 'sm') : '' %>
+        </div>
+      </article>
+    <% }) %>
+    <% if (useStages) { %></div></section><% } %>
+  <% }) %>
+  </div>
+<% } %>
+<%- include('../partials/footer') %>

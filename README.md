@@ -1,87 +1,56 @@
-# Timesheet
+# WorkDesk
 
-Company timesheets in the browser: people log their hours, managers approve them,
-and approved billable hours turn into proforma invoices for your customers.
+Projects and tasks for your team: kanban boards, sub-tasks, dependencies, milestones,
+recurring tasks, activities and a chatter on every task.
 
-## Features
+This is stage 1. Timesheets, invoicing and the profitability dashboard come in later stages.
 
-- **Daily view** – log time against a project with notes; edit or delete entries.
-- **Weekly grid** – enter a whole week at once (`7.5` or `7:30`), live totals,
-  copy last week's projects, then **Save & submit** for approval.
-- **Approvals** – each person has a manager who approves their week or sends it back
-  with a note. Submitted and approved weeks are locked. Managers also see who on their
-  team has not submitted last week.
-- **Clients & projects** – billable or internal, with an optional code and hourly rate.
-- **Reports** – hours by person, project, client or day for any date range, with a CSV
-  export of every entry (for payroll or billing).
-- **Proformas** – pick a client and period; the app gathers the *approved, billable*
-  hours not already billed, prices them with each project's rate, adds tax, and creates
-  a numbered proforma invoice (e.g. `PF-2026-0001`). Print it or save it as PDF from the
-  browser and send it to your customer, then mark it as sent. Cancelling a proforma
-  releases its hours so they can be billed again; hours are never billed twice.
+## What it does
 
-### Roles
-
-| Role     | Can |
-|----------|-----|
-| Employee | Log and submit their own time, see their own reports |
-| Manager  | Everything above, plus approve their direct reports and see their reports |
-| Admin    | Everything: approve anyone, manage people, clients, projects, billing and company settings |
+- **Projects** on a kanban board (with project stages) or a list. You can favourite projects, give each a status dot, post project updates, and share a read-only link with your customer.
+- **Task boards** per project. Stages can be added, renamed, folded, reordered and deleted right on the board. Tasks move by drag and drop. Each column has a coloured bar showing how many of its tasks are in each status.
+- **Tasks** have assignees, tags, a customer, a deadline, planned dates, allocated time, a milestone and a checklist inside the description. Each task also has sub-tasks, "blocked by" dependencies, and can repeat on a schedule.
+- **Status:** In Progress, Changes Requested, Approved, Done or Cancelled. A task shows as Waiting while a task it depends on is still open.
+- **Five task views:** kanban, list, calendar (drag a task to move its deadline), timeline, and analysis (pivot table and chart). Each view has filters and group-by.
+- **Chatter on every task:** messages, internal notes, followers, and automatic tracking of changes to the main fields.
+- **Activities** (To-Do, Call, Email, Meeting, Upload Document, or your own types). The top bar shows how many are open, and the My Activities page lists them.
+- **Configuration:** turn features on or off, and manage project stages, tags, activity types, customers and users.
 
 ## Run it locally
 
-Requires Node.js 20+ and PostgreSQL.
+You need Node 20+ and PostgreSQL.
 
 ```bash
 npm install
-DATABASE_URL=postgres://localhost/timesheet npm run dev
 ```
 
-Open http://localhost:3000. The first visit asks you to create the admin account.
-Then add clients and projects (**Admin → Clients & projects**), your company details
-(**Admin → Company & billing**), and your team (**Admin → People**).
+```bash
+DATABASE_URL=postgres://localhost/workdesk npm start
+```
 
-The database tables are created automatically on start.
+Open http://localhost:3000. The first visit asks you to create the administrator. Add your
+team under **Configuration › Users**. An empty Projects page offers a sample project to look around.
 
-## Configuration
+## Settings (environment variables)
 
-| Variable          | Required | Description |
-|-------------------|----------|-------------|
-| `DATABASE_URL`    | yes      | PostgreSQL connection string |
-| `SESSION_SECRET`  | in production | Long random string used to sign login cookies |
-| `NODE_ENV`        | in production | Set to `production` (secure cookies, HTTPS-only) |
-| `TZ`              | recommended | Your company's time zone, e.g. `Europe/London`, so "today" is right |
-| `SETUP_TOKEN`     | optional | If set, the first-run setup page asks for this token |
-| `PGSSLMODE`       | optional | Set to `require` if your database needs SSL |
-| `PORT`            | optional | Defaults to 3000 |
-
-## Deploy on Railway
-
-1. Create a project with a **PostgreSQL** database and a service from this repository.
-2. On the service, set `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `NODE_ENV=production`,
-   a random `SESSION_SECRET`, `TZ`, and (recommended) `SETUP_TOKEN`.
-3. Generate a domain, open it and create the admin account straight away.
-
-`railway.json` sets the start command and the `/healthz` health check.
-
-## Demo mode
-
-Set `DEMO_MODE=1` on an **empty** database to try the app before setting it up for real.
-On start it adds a fictional company, three clients, five staff, six weeks of hours in every
-approval state and two proformas, and the sign-in page gets one-click
-**Explore as Admin / Manager / Employee** buttons. Demo accounts have no usable password.
-
-To go live afterwards: remove `DEMO_MODE` and start from an empty database; the first visit
-then shows the setup page for your own admin account.
-
-Locally, `npm run seed:demo` adds the same data (set `DEMO_PASSWORD` to sign in with a password).
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string (required). Tables are created on start. |
+| `SESSION_SECRET` | Long random string that signs session cookies. Set it in production. |
+| `SETUP_TOKEN` | If set, creating the first administrator also needs this token. Use it on public hosting. |
+| `NODE_ENV=production` | Sends cookies over HTTPS only. |
+| `PGSSLMODE=require` | Use TLS to the database, if your host needs it. |
 
 ## Tests
 
-The end-to-end test runs the whole flow (setup, logging hours, submit, approve,
-reports, proforma, cancel) against a real database. **It wipes the database you give it.**
+The end-to-end test drives the whole app over HTTP. It **wipes** the database you give it, so use an empty one:
 
 ```bash
-createdb timesheet_test
-TEST_DATABASE_URL=postgres://localhost/timesheet_test npm test
+TEST_DATABASE_URL=postgres://localhost/workdesk_test npm test
 ```
+
+## Deploying on Railway
+
+Add a PostgreSQL service and a service from this repository. On the app service, set
+`DATABASE_URL` to `${{Postgres.DATABASE_URL}}`, plus `SESSION_SECRET`, `SETUP_TOKEN` and
+`NODE_ENV=production`, then generate a domain. Railway runs `npm start`, and `/healthz` answers health checks.

@@ -1,0 +1,102 @@
+<%- include('../partials/header') %>
+<%- include('../partials/project-tabs', { active: 'updates' }) %>
+<div class="split">
+  <div class="split-main">
+    <details class="card pad" <%= updates.length ? '' : 'open' %>>
+      <summary class="btn primary"><%- icon('plus') %> New update</summary>
+      <form method="post" action="/projects/<%= project.id %>/updates" class="stack mt">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <label>Title<input name="name" value="Update of <%= fmtDate(today()) %>" required></label>
+        <div class="fields two">
+          <label>Status
+            <select name="status" required>
+              <% for (const [k, label] of Object.entries(PROJECT_STATUS)) { %><option value="<%= k %>" <%= (project.status || 'on_track') === k ? 'selected' : '' %>><%= label %></option><% } %>
+            </select>
+          </label>
+          <label>Progress <output data-for="progress"><%= suggested %>%</output>
+            <input type="range" name="progress" min="0" max="100" step="5" value="<%= suggested %>">
+            <small class="muted"><%= closed %> of <%= total %> tasks closed.</small>
+          </label>
+        </div>
+        <label>What happened, and what comes next?<textarea name="description" rows="6">## Activities
+- 
+
+## Next steps
+- </textarea></label>
+        <div><button class="btn primary">Post update</button></div>
+      </form>
+    </details>
+
+    <% if (!updates.length) { %>
+      <div class="empty small"><p>No updates yet. Post one to share how the project is going. Its status shows on the project card.</p></div>
+    <% } %>
+    <% updates.forEach(function (u) { %>
+      <article class="card pad update">
+        <header class="update-head">
+          <span class="status-pill" style="--c:<%= STATUS_COLORS[u.status] %>"><%= PROJECT_STATUS[u.status] %></span>
+          <h3><%= u.name %></h3>
+          <span class="grow"></span>
+          <span class="muted small"><%- avatar({ name: u.author_name || '?', color: u.author_color }, 'sm') %> <%= u.author_name %> · <%= fmtDate(u.date) %></span>
+          <form method="post" action="/projects/<%= project.id %>/updates/<%= u.id %>/delete" data-confirm="Delete this update?">
+            <input type="hidden" name="_csrf" value="<%= csrf %>"><button class="icon-btn" title="Delete"><%- icon('trash') %></button></form>
+        </header>
+        <div class="progress"><span style="width:<%= u.progress %>%"></span></div><div class="muted small"><%= u.progress %>% done</div>
+        <div class="rich"><%- rich(u.description) %></div>
+      </article>
+    <% }) %>
+  </div>
+
+  <aside class="split-side">
+    <section class="card pad">
+      <h3>Tasks</h3>
+      <ul class="kv">
+        <% for (const [k, s] of Object.entries(STATES)) { if (k === 'waiting') continue; %>
+          <li><span><%- stateIcon(k) %> <%= s.label %></span><a href="/projects/<%= project.id %>/tasks?view=list&group=state"><%= byState[k] ? byState[k].n : 0 %></a></li>
+        <% } %>
+      </ul>
+      <% if (project.allocated_hours) { %><p class="muted small">Allocated: <%= fmtHours(project.allocated_hours) %> h for the project, <%= fmtHours(project.task_hours) %> h planned on tasks.</p><% } %>
+    </section>
+
+    <% if (settings.feat_milestones) { %>
+    <section class="card pad">
+      <h3>Milestones</h3>
+      <% if (!milestones.length) { %><p class="muted small">Milestones mark key moments. Link tasks to them from the task form.</p><% } %>
+      <ul class="milestones">
+      <% milestones.forEach(function (m) { const late = !m.reached && m.deadline && m.deadline < today(); %>
+        <li class="<%= m.reached ? 'reached' : '' %> <%= late ? 'late' : '' %>">
+          <form method="post" action="/milestones/<%= m.id %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="action" value="toggle">
+            <button class="check-btn <%= m.reached ? 'on' : '' %>" title="<%= m.reached ? 'Mark as not reached' : 'Mark as reached' %>"><%- icon('check') %></button></form>
+          <div class="grow">
+            <strong><%= m.name %></strong>
+            <div class="muted small"><%= m.deadline ? fmtDate(m.deadline) : 'No deadline' %> · <%= m.closed %>/<%= m.tasks %> tasks done</div>
+          </div>
+          <form method="post" action="/milestones/<%= m.id %>" data-confirm="Delete milestone “<%= m.name %>”?"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="action" value="delete">
+            <button class="icon-btn" title="Delete"><%- icon('trash') %></button></form>
+        </li>
+      <% }) %>
+      </ul>
+      <form method="post" action="/projects/<%= project.id %>/milestones" class="inline-form">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input name="name" placeholder="New milestone" required>
+        <input type="date" name="deadline">
+        <button class="btn sm">Add</button>
+      </form>
+    </section>
+    <% } %>
+
+    <section class="card pad" id="share">
+      <h3>Share with your customer</h3>
+      <% if (shareUrl) { %>
+        <p class="muted small">Anyone with this link can see the project’s tasks, read-only. No sign-in is needed.</p>
+        <div class="copy"><input readonly value="<%= shareUrl %>" data-copy><button class="btn sm" type="button" data-copy-btn>Copy</button></div>
+        <p><a href="<%= shareUrl %>" target="_blank" rel="noopener">Open the customer view</a></p>
+        <form method="post" action="/projects/<%= project.id %>/share"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="revoke" value="1">
+          <button class="linklike danger">Turn off the link</button></form>
+      <% } else { %>
+        <p class="muted small">Create a read-only link to the project board to send to <%= project.partner_name || 'your customer' %>.</p>
+        <form method="post" action="/projects/<%= project.id %>/share"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn"><%- icon('share') %> Create share link</button></form>
+      <% } %>
+    </section>
+  </aside>
+</div>
+<%- include('../partials/footer') %>

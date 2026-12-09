@@ -1,0 +1,11 @@
+<div class="control">
+  <div class="control-left">
+    <div class="crumbs"><a href="/projects">Projects</a><span>/</span><h1><%= project.name %></h1>
+      <% if (project.status) { %><span class="status-pill" style="--c:<%= STATUS_COLORS[project.status] %>"><%= PROJECT_STATUS[project.status] %></span><% } %></div>
+  </div>
+  <nav class="tabs">
+    <a class="<%= active === 'tasks' ? 'on' : '' %>" href="/projects/<%= project.id %>/tasks"><%= project.task_label %></a>
+    <a class="<%= active === 'updates' ? 'on' : '' %>" href="/projects/<%= project.id %>/updates">Updates<%= settings.feat_milestones ? ' & milestones' : '' %></a>
+    <a href="/projects/<%= project.id %>/edit">Settings</a>
+  </nav>
+</div>

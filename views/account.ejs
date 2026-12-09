@@ -1,20 +1,16 @@
 <%- include('partials/header') %>
 <section class="narrow">
-  <h1>My account</h1>
-  <div class="card">
-    <dl class="facts">
-      <dt>Name</dt><dd><%= user.name %></dd>
-      <dt>Email</dt><dd><%= user.email %></dd>
-      <dt>Role</dt><dd class="cap"><%= user.role %></dd>
-    </dl>
-  </div>
-  <h2>Change password</h2>
-  <form method="post" action="/account/password" class="card stack">
-    <%- include('partials/csrf') %>
-    <label>Current password <input type="password" name="current" required autocomplete="current-password"></label>
-    <label>New password <input type="password" name="password" minlength="8" required autocomplete="new-password"></label>
-    <label>Confirm new password <input type="password" name="confirm" minlength="8" required autocomplete="new-password"></label>
-    <button class="primary">Change password</button>
+  <div class="crumbs"><h1>My account</h1></div>
+  <% if (error) { %><p class="err"><%= error %></p><% } %>
+  <form method="post" action="/account" class="card pad stack">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label>Name<input name="name" value="<%= user.name %>" required></label>
+    <label>Email<input value="<%= user.email %>" disabled><small class="muted">An administrator can change your email.</small></label>
+    <hr>
+    <h3>Change password</h3>
+    <label>Current password<input type="password" name="current" autocomplete="current-password"></label>
+    <label>New password<input type="password" name="password" minlength="8" autocomplete="new-password"><small class="muted">Leave empty to keep your password.</small></label>
+    <div><button class="btn primary">Save</button></div>
   </form>
 </section>
 <%- include('partials/footer') %>

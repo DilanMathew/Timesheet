@@ -1,0 +1,52 @@
+<%
+  const fmt = function (v) { return pivot.measure === 'hours' ? fmtHours(v || 0) : String(v || 0); };
+  const max = Math.max(1, ...pivot.rows.map(function (r) { return r.total; }));
+  const colChoices = Object.entries(GROUPS).filter(function ([k]) { return k !== group && (project ? k !== 'project' : k !== 'stage'); });
+%>
+<div class="cal-head">
+  <div class="seg">
+    <a class="<%= pivot.measure === 'count' ? 'on' : '' %>" href="<%= url(base, query, { measure: null }) %>">Count</a>
+    <a class="<%= pivot.measure === 'hours' ? 'on' : '' %>" href="<%= url(base, query, { measure: 'hours' }) %>">Allocated hours</a>
+  </div>
+  <span class="muted small">Rows: <strong><%= GROUPS[group] %></strong> (change it under Group by) · Columns:</span>
+  <form method="get" action="<%= base %>" class="inline">
+    <% for (const [k, v] of Object.entries(query)) { if (k === 'col') continue; [].concat(v).forEach(function (x) { %><input type="hidden" name="<%= k %>" value="<%= x %>"><% }) } %>
+    <select name="col" data-autosubmit>
+      <% colChoices.forEach(function ([k, label]) { %><option value="<%= k %>" <%= pivot.col === k ? 'selected' : '' %>><%= label %></option><% }) %>
+    </select>
+  </form>
+</div>
+<% if (!pivot.rows.length) { %>
+  <div class="empty small"><p>No tasks match these filters.</p></div>
+<% } else { %>
+<div class="analysis">
+  <div class="card pad chart">
+    <h3><%= pivot.measure === 'hours' ? 'Allocated hours' : 'Tasks' %> by <%= GROUPS[group].toLowerCase() %></h3>
+    <% pivot.rows.forEach(function (r) { %>
+      <div class="bar-row">
+        <span class="bar-label ellipsis" title="<%= r.label %>"><%= r.label %></span>
+        <span class="bar-track">
+          <% pivot.cols.forEach(function (c, i) { const v = r.cells[c.key] || 0; if (!v) return; %>
+            <span class="bar-seg" style="width:<%= (v / max) * 100 %>%;background:<%= pivot.col === 'state' && STATE_COLORS[c.key] ? STATE_COLORS[c.key] : color(i + 6) %>" title="<%= c.label %>: <%= fmt(v) %>"></span>
+          <% }) %>
+        </span>
+        <span class="bar-val"><%= fmt(r.total) %></span>
+      </div>
+    <% }) %>
+    <div class="legend">
+      <% pivot.cols.forEach(function (c, i) { %><span><i style="background:<%= pivot.col === 'state' && STATE_COLORS[c.key] ? STATE_COLORS[c.key] : color(i + 6) %>"></i><%= c.label %></span><% }) %>
+    </div>
+  </div>
+  <div class="card table-wrap">
+    <table class="grid pivot">
+      <thead><tr><th></th><% pivot.cols.forEach(function (c) { %><th class="num"><%= c.label %></th><% }) %><th class="num">Total</th></tr></thead>
+      <tbody>
+        <% pivot.rows.forEach(function (r) { %>
+          <tr><th><%= r.label %></th><% pivot.cols.forEach(function (c) { %><td class="num <%= r.cells[c.key] ? '' : 'muted' %>"><%= fmt(r.cells[c.key]) %></td><% }) %><td class="num strong"><%= fmt(r.total) %></td></tr>
+        <% }) %>
+      </tbody>
+      <tfoot><tr><th>Total</th><% pivot.cols.forEach(function (c) { %><td class="num"><%= fmt(pivot.colTotals[c.key]) %></td><% }) %><td class="num strong"><%= fmt(pivot.total) %></td></tr></tfoot>
+    </table>
+  </div>
+</div>
+<% } %>

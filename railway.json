@@ -1,8 +1,4 @@
 {
   "$schema": "https://railway.com/railway.schema.json",
-  "deploy": {
-    "startCommand": "npm start",
-    "healthcheckPath": "/healthz",
-    "restartPolicyType": "ON_FAILURE"
-  }
+  "deploy": { "startCommand": "npm start", "healthcheckPath": "/healthz", "restartPolicyType": "ON_FAILURE" }
 }
