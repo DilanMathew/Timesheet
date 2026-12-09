@@ -107,9 +107,10 @@ router.get('/projects', async (req, res) => {
 });
 
 router.post('/projects/sample', async (req, res) => {
-  const id = await transaction((db) => sample.load(db, req.user));
-  req.flash('ok', 'Sample project loaded. Delete it any time from its menu.');
-  res.redirect(`/projects/${id}/tasks`);
+  const id = await transaction((db) => sample.loadAll(db, req.user));
+  if (!id) { req.flash('error', 'Sample data is already loaded.'); return res.redirect('/projects'); }
+  req.flash('ok', 'Sample data loaded: 4 projects, a sample team and a month of timesheets. Remove it any time in Configuration › Settings.');
+  res.redirect('/projects');
 });
 
 router.get('/projects/new', async (req, res) => {

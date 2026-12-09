@@ -1,7 +1,7 @@
 // Configuration: settings, project stages, tags, activity types, customers, users.
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const { query } = require('../db');
+const { query, transaction } = require('../db');
 const U = require('../util');
 const { requireAdmin } = require('../middleware');
 
@@ -38,10 +38,13 @@ router.post('/customers/:id/delete', async (req, res) => {
 
 router.use(requireAdmin);
 
-router.get('/settings', (req, res) => {
+router.get('/settings', async (req, res, next) => {
+  res.locals.hasSample = await require('../services/sample').exists({ query });
+  next();
+}, (req, res) => {
   const host = `${req.protocol}://${req.get('host')}`;
   res.render('config/settings', {
-    title: 'Settings', smtp: require('../services/mail').configured(), inboundToken: Boolean(process.env.INBOUND_EMAIL_TOKEN), inboundUrl: `${host}/inbound/email?token=…`,
+    title: 'Settings', hasSample: res.locals.hasSample, smtp: require('../services/mail').configured(), inboundToken: Boolean(process.env.INBOUND_EMAIL_TOKEN), inboundUrl: `${host}/inbound/email?token=…`,
   });
 });
 
@@ -54,6 +57,11 @@ router.post('/settings', async (req, res) => {
     on('feat_timesheets'), on('feat_ratings'), on('feat_leaderboard'), Math.max(1, mins('timer_rounding', 15)), mins('timer_minimum', 0),
     U.str(req.body.email_domain, 200).replace(/^@/, '').toLowerCase() || null]);
   done(req, res, 'settings', 'Settings saved.');
+});
+
+router.post('/sample/remove', async (req, res) => {
+  const n = await transaction((db) => require('../services/sample').removeAll(db));
+  done(req, res, 'settings', n ? 'Sample data removed. Your own projects, people and settings were not touched.' : 'There was no sample data to remove.');
 });
 
 router.get('/project-stages', async (req, res) => {
@@ -132,7 +140,7 @@ router.post('/activity-types/:id/delete', async (req, res) => {
 });
 
 router.get('/users', async (req, res) => {
-  const { rows } = await query(`SELECT u.id, u.name, u.email, u.role, u.color, u.active, u.hours_target,
+  const { rows } = await query(`SELECT u.id, u.name, u.email, u.role, u.color, u.active, u.hours_target, u.is_sample,
     (SELECT count(*) FROM task_assignees ta JOIN tasks t ON t.id = ta.task_id WHERE ta.user_id = u.id AND t.state NOT IN ('done', 'cancelled')) AS open_tasks
     FROM users u ORDER BY u.active DESC, u.name`);
   res.render('config/users', { title: 'Users', rows, edit: U.toInt(req.query.edit) });

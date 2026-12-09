@@ -42,7 +42,7 @@
       <p>Projects hold your tasks. Each one gets its own board with stages you can rename.</p>
       <p><a class="btn primary" href="/projects/new"><%- icon('plus') %> New project</a></p>
       <form method="post" action="/projects/sample"><input type="hidden" name="_csrf" value="<%= csrf %>">
-        <button class="linklike">or load a sample project to look around</button></form>
+        <button class="linklike">or load sample data to look around</button></form>
     <% } %>
   </div>
 <% } else if (view === 'list') { %>

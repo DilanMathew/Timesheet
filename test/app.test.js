@@ -239,13 +239,33 @@ test('project updates, milestones, status and share link', async () => {
   assert.equal((await admin.api(`/api/projects/${pid}/favorite`)).json().favorite, false);
 });
 
-test('sample project loads without creating users', async () => {
-  const before = (await q('SELECT count(*)::int AS n FROM users'))[0].n;
+test('sample data loads once, cannot sign in, and removes cleanly', async () => {
+  const count = async (t) => (await q(`SELECT count(*)::int AS n FROM ${t}`))[0].n;
+  const before = { users: await count('users'), projects: await count('projects'), partners: await count('partners'), automations: await count('automations'), timesheets: await count('timesheets') };
   await admin.get('/projects');
   const r = await admin.post('/projects/sample', {});
-  assert.match(r.location, /\/projects\/\d+\/tasks/);
-  assert.equal((await q('SELECT count(*)::int AS n FROM users'))[0].n, before);
-  assert.equal((await admin.get(r.location)).status, 200);
+  assert.equal(r.location, '/projects');
+  assert.equal(await count('projects'), before.projects + 4);
+  assert.equal(await count('users'), before.users + 4);
+  assert.ok(await count('timesheets') > before.timesheets + 50, 'a month of timesheets');
+  assert.ok((await q('SELECT count(*)::int AS n FROM ratings WHERE rated_at IS NOT NULL'))[0].n > 0);
+  for (const p of ['/projects', '/timesheets/list?period=all', '/timesheets/leaderboard', '/config/users', '/config/automations', '/activities']) {
+    assert.equal((await admin.get(p)).status, 200, p);
+  }
+  const [ticket] = await q("SELECT id FROM projects WHERE is_sample AND ratings_enabled LIMIT 1");
+  assert.equal((await admin.get(`/projects/${ticket.id}/tasks`)).status, 200);
+  assert.equal((await admin.get(`/projects/${ticket.id}/ratings`)).status, 200);
+  const [samp] = await q('SELECT email FROM users WHERE is_sample LIMIT 1');
+  const guest = new Client();
+  await guest.get('/login');
+  assert.equal((await guest.post('/login', { email: samp.email, password: 'password' })).status, 401, 'sample people cannot sign in');
+  // a second load does nothing
+  await admin.post('/projects/sample', {});
+  assert.equal(await count('projects'), before.projects + 4);
+  assert.match((await admin.get('/config/settings')).text, /Remove sample data/);
+  await admin.post('/config/sample/remove', {});
+  for (const k of Object.keys(before)) assert.equal(await count(k), before[k], k);
+  assert.match((await admin.get('/config/settings')).text, /Load sample data/);
 });
 
 // ---------- Stage 2 ----------

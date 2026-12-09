@@ -37,4 +37,15 @@
   </div>
   <div class="actions"><button class="btn primary">Save</button></div>
 </form>
+<div class="sheet narrow-sheet mt">
+  <h3>Sample data</h3>
+  <p class="muted">Four example projects with a sample team, tasks, a month of timesheets, ratings and automation rules. Sample people cannot sign in. Removing it leaves your own data alone.</p>
+  <div class="actions">
+  <% if (hasSample) { %>
+    <form method="post" action="/config/sample/remove" data-confirm="Remove all sample projects, people and timesheets?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn danger-btn">Remove sample data</button></form>
+  <% } else { %>
+    <form method="post" action="/projects/sample"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn">Load sample data</button></form>
+  <% } %>
+  </div>
+</div>
 <%- include('../partials/footer') %>

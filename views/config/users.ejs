@@ -7,7 +7,7 @@
   <tbody>
   <% rows.forEach(function (u) { %>
     <tr class="<%= u.active ? '' : 'closed' %> <%= edit === u.id ? 'selected' : '' %>">
-      <td><%- avatar(u, 'sm') %> <strong><%= u.name %></strong></td>
+      <td><%- avatar(u, 'sm') %> <strong><%= u.name %></strong><% if (u.is_sample) { %> <span class="pill">Sample</span><% } %></td>
       <td><%= u.email %></td>
       <td><%= u.role === 'admin' ? 'Administrator' : 'User' %></td>
       <td class="num"><%= u.open_tasks %></td>
